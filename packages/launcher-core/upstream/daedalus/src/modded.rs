@@ -1,7 +1,7 @@
 use crate::minecraft::{
     Argument, ArgumentType, Library, VersionInfo, VersionType,
 };
-use chrono::{DateTime, NaiveDateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
 
@@ -89,16 +89,17 @@ pub struct SidedDataEntry {
     pub server: String,
 }
 
-fn deserialize_date<'de, D>(deserializer: D) -> Result<DateTime<Utc>, D::Error>
+fn deserialize_date<'de, D>(deserializer: D) -> Result<Timestamp, D::Error>
 where
     D: Deserializer<'de>,
 {
     let s = String::deserialize(deserializer)?;
 
-    serde_json::from_str::<DateTime<Utc>>(&format!("\"{s}\""))
+    s.parse::<Timestamp>()
         .or_else(|_| {
-            NaiveDateTime::parse_from_str(&s, "%Y-%m-%dT%H:%M:%S%.f")
-                .map(|date| date.and_utc())
+            s.parse::<jiff::civil::DateTime>()
+                .and_then(|date| date.to_zoned(jiff::tz::TimeZone::UTC))
+                .map(|date| date.timestamp())
         })
         .map_err(serde::de::Error::custom)
 }
@@ -116,10 +117,10 @@ pub struct PartialVersionInfo {
     pub inherits_from: String,
     /// The time that the version was released
     #[serde(deserialize_with = "deserialize_date")]
-    pub release_time: DateTime<Utc>,
+    pub release_time: Timestamp,
     /// The latest time a file in this version was updated
     #[serde(deserialize_with = "deserialize_date")]
-    pub time: DateTime<Utc>,
+    pub time: Timestamp,
     #[serde(skip_serializing_if = "Option::is_none")]
     /// The classpath to the main class to launch the game
     pub main_class: Option<String>,

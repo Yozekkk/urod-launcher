@@ -3,118 +3,24 @@
 //! persistence, no global launcher state, token-safe tracing and metadata-only public API.
 use crate::Error;
 use base64::Engine;
-use base64::prelude::{BASE64_STANDARD, BASE64_URL_SAFE_NO_PAD};
-use chrono::{DateTime, Duration, Utc};
-use heck::ToTitleCase;
-use p256::ecdsa::signature::Signer;
-use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
+use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+use jiff::{SignedDuration, Timestamp};
 use rand::Rng;
-use rand::rngs::OsRng;
-use reqwest::header::HeaderMap;
-use reqwest::{Response, StatusCode};
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Deserializer, Serialize};
+use reqwest::Response;
+#[cfg(test)]
+use reqwest::StatusCode;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::Digest;
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::Arc;
 use std::time::Instant;
 use url::Url;
 use uuid::Uuid;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-#[derive(Debug, Clone, Copy)]
-pub enum MinecraftAuthStep {
-	GetDeviceToken,
-	SisuAuthenticate,
-	GetOAuthToken,
-	RefreshOAuthToken,
-	SisuAuthorize,
-	XstsAuthorize,
-	MinecraftToken,
-	MinecraftEntitlements,
-	MinecraftProfile,
-}
-
-/// Serde errors may include response string values; expose only location metadata.
-pub struct RedactedJsonError {
-	line: usize,
-	column: usize,
-}
-impl From<serde_json::Error> for RedactedJsonError {
-	fn from(error: serde_json::Error) -> Self {
-		Self {
-			line: error.line(),
-			column: error.column(),
-		}
-	}
-}
-impl std::fmt::Display for RedactedJsonError {
-	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-		write!(
-			f,
-			"invalid authentication JSON at line {}, column {}",
-			self.line, self.column
-		)
-	}
-}
-impl std::fmt::Debug for RedactedJsonError {
-	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-		std::fmt::Display::fmt(self, f)
-	}
-}
-impl std::error::Error for RedactedJsonError {}
-
-#[derive(thiserror::Error, Debug)]
-pub enum MinecraftAuthenticationError {
-	#[error("Error reading public key during generation")]
-	ReadingPublicKey,
-	#[error("Failed to serialize private key to PEM: {0}")]
-	PEMSerialize(#[from] p256::pkcs8::Error),
-	#[error("Failed to serialize body to JSON during step {step:?}: {source}")]
-	SerializeBody {
-		step: MinecraftAuthStep,
-		#[source]
-		source: RedactedJsonError,
-	},
-	#[error(
-		"Failed to deserialize response to JSON during step {step:?}: {source}. Status Code: {status_code}"
-	)]
-	DeserializeResponse {
-		step: MinecraftAuthStep,
-		raw: String,
-		#[source]
-		source: RedactedJsonError,
-		status_code: StatusCode,
-	},
-	#[error("Request failed during step {step:?}: {source}")]
-	Request {
-		step: MinecraftAuthStep,
-		#[source]
-		source: reqwest::Error,
-	},
-	#[error("authentication request failed at {step:?} (HTTP {status_code})")]
-	HttpStatus {
-		step: MinecraftAuthStep,
-		status_code: StatusCode,
-	},
-	#[error("Error reading XBOX Session ID header")]
-	NoSessionId,
-	#[error("Minecraft profile is invalid")]
-	InvalidProfile,
-	#[error("authentication token expiry is invalid")]
-	InvalidExpiry,
-	#[error("Error reading user hash")]
-	NoUserHash,
-}
-
-#[derive(Deserialize)]
-struct OAuthErrorResponse {
-	error: String,
-}
-
+mod error;
+pub use error::*;
 pub struct MinecraftLoginFlow {
 	verifier: String,
 	session_id: String,
@@ -126,7 +32,8 @@ pub struct MinecraftLoginFlow {
 
 #[tracing::instrument(skip_all)]
 pub(crate) async fn login_begin() -> crate::Result<MinecraftLoginFlow> {
-	let (pair, current_date) = DeviceTokenPair::refresh_and_get_device_token(Utc::now()).await?;
+	let (pair, current_date) =
+		DeviceTokenPair::refresh_and_get_device_token(Timestamp::now()).await?;
 
 	let verifier = generate_oauth_challenge();
 	let result = sha2::Sha256::digest(&verifier);
@@ -179,10 +86,11 @@ pub(crate) async fn login_finish(
 	minecraft_entitlements(&minecraft_token.access_token).await?;
 
 	let mut credentials = Credentials {
+		client_id: MICROSOFT_CLIENT_ID.into(),
 		offline_profile: MinecraftProfile::default(),
 		access_token: minecraft_token.access_token,
 		refresh_token: oauth_token.value.refresh_token,
-		expires: expiration(oauth_token.date, oauth_token.value.expires_in)?,
+		expires: minecraft_token.expires,
 		active: true,
 	};
 
@@ -199,6 +107,8 @@ pub(crate) async fn login_finish(
 
 #[derive(Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
 pub(crate) struct Credentials {
+	#[serde(default = "legacy_client_id")]
+	pub client_id: String,
 	/// The offline profile of the user these credentials are for.
 	///
 	/// Such a profile can only be relied upon to have a proper player UUID, which is
@@ -210,15 +120,20 @@ pub(crate) struct Credentials {
 	pub access_token: String,
 	pub refresh_token: String,
 	#[zeroize(skip)]
-	pub expires: DateTime<Utc>,
+	pub expires: Timestamp,
 	#[zeroize(skip)]
 	pub active: bool,
 }
 
 impl Credentials {
-	pub(crate) async fn refresh(&mut self) -> crate::Result<()> {
-		if self.expires > Utc::now() + Duration::minutes(5) {
-			return Ok(());
+	pub(crate) async fn refresh(&mut self) -> crate::Result<bool> {
+		if self.client_id != MICROSOFT_CLIENT_ID {
+			return Err(Error::OtherError(
+				"Microsoft client ID changed; sign in again".into(),
+			));
+		}
+		if self.expires > Timestamp::now() + SignedDuration::from_mins(5) {
+			return Ok(false);
 		}
 		let oauth = oauth_refresh(&self.refresh_token).await?;
 		let (pair, date) = DeviceTokenPair::refresh_and_get_device_token(oauth.date).await?;
@@ -232,10 +147,17 @@ impl Credentials {
 		.await?;
 		let xbox = xsts_authorize(sisu.value, &pair.token.token, &pair.key, sisu.date).await?;
 		let minecraft = minecraft_token(xbox.value).await?;
+		minecraft_entitlements(&minecraft.access_token).await?;
+		let profile = minecraft_profile(&minecraft.access_token).await?;
+		if profile.id != self.offline_profile.id {
+			return Err(Error::OtherError("Minecraft profile UUID mismatch".into()));
+		}
+		let expires = minecraft.expires;
+		self.offline_profile = profile;
 		self.access_token = minecraft.access_token;
 		self.refresh_token = oauth.value.refresh_token;
-		self.expires = expiration(oauth.date, oauth.value.expires_in)?;
-		Ok(())
+		self.expires = expires;
+		Ok(true)
 	}
 	pub(crate) async fn profile(&self) -> crate::Result<MinecraftProfile> {
 		Ok(minecraft_profile(&self.access_token).await?)
@@ -247,9 +169,7 @@ pub(crate) struct DeviceTokenPair {
 	pub key: DeviceTokenKey,
 }
 impl DeviceTokenPair {
-	async fn refresh_and_get_device_token(
-		date: DateTime<Utc>,
-	) -> crate::Result<(Self, DateTime<Utc>)> {
+	async fn refresh_and_get_device_token(date: Timestamp) -> crate::Result<(Self, Timestamp)> {
 		let key = generate_key()?;
 		let response = device_token(&key, date).await?;
 		Ok((
@@ -307,12 +227,12 @@ impl MinecraftLoginFlow {
 		Ok(Some(codes[0].1.to_string()))
 	}
 }
-fn expiration(date: DateTime<Utc>, seconds: u64) -> crate::Result<DateTime<Utc>> {
+fn expiration(date: Timestamp, seconds: u64) -> crate::Result<Timestamp> {
 	if !(1..=604800).contains(&seconds) {
 		return Err(MinecraftAuthenticationError::InvalidExpiry.into());
 	}
-	date.checked_add_signed(Duration::seconds(seconds as i64))
-		.ok_or_else(|| MinecraftAuthenticationError::InvalidExpiry.into())
+	date.checked_add(SignedDuration::from_secs(seconds as i64))
+		.map_err(|_| MinecraftAuthenticationError::InvalidExpiry.into())
 }
 fn safe_error_response(body: &str) -> String {
 	match serde_json::from_str::<OAuthErrorResponse>(body) {
@@ -322,14 +242,21 @@ fn safe_error_response(body: &str) -> String {
 		_ => "[redacted authentication response]".to_owned(),
 	}
 }
-const MICROSOFT_CLIENT_ID: &str = "00000000402b5328";
+const LEGACY_MICROSOFT_CLIENT_ID: &str = "00000000402b5328";
+const MICROSOFT_CLIENT_ID: &str = match option_env!("UROD_MICROSOFT_CLIENT_ID") {
+	Some(id) => id,
+	None => LEGACY_MICROSOFT_CLIENT_ID,
+};
+fn legacy_client_id() -> String {
+	LEGACY_MICROSOFT_CLIENT_ID.into()
+}
 const AUTH_REPLY_URL: &str = "https://login.live.com/oauth20_desktop.srf";
 const REQUESTED_SCOPE: &str = "service::user.auth.xboxlive.com::MBI_SSL";
 pub const MINECRAFT_SERVICES_USER_AGENT: &str =
 	"Urod Launcher (https://github.com/Yozekkk/urod-launcher)";
 
 pub struct RequestWithDate<T> {
-	pub date: DateTime<Utc>,
+	pub date: Timestamp,
 	pub value: T,
 }
 
@@ -337,8 +264,8 @@ pub struct RequestWithDate<T> {
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "PascalCase")]
 pub struct DeviceToken {
-	pub issue_instant: DateTime<Utc>,
-	pub not_after: DateTime<Utc>,
+	pub issue_instant: Timestamp,
+	pub not_after: Timestamp,
 	pub token: String,
 	pub display_claims: HashMap<String, serde_json::Value>,
 }
@@ -346,7 +273,7 @@ pub struct DeviceToken {
 #[tracing::instrument(skip_all)]
 pub async fn device_token(
 	key: &DeviceTokenKey,
-	current_date: DateTime<Utc>,
+	current_date: Timestamp,
 ) -> Result<RequestWithDate<DeviceToken>, MinecraftAuthenticationError> {
 	let res = send_signed_request(
 		None,
@@ -394,7 +321,7 @@ async fn sisu_authenticate(
 	token: &str,
 	challenge: &str,
 	key: &DeviceTokenKey,
-	current_date: DateTime<Utc>,
+	current_date: Timestamp,
 ) -> Result<(String, RequestWithDate<RedirectUri>, String), MinecraftAuthenticationError> {
 	let state = generate_oauth_challenge();
 	let res = send_signed_request::<RedirectUri>(
@@ -493,7 +420,7 @@ async fn oauth_token(
 			step: MinecraftAuthStep::GetOAuthToken,
 		})?;
 
-	let body = serde_json::from_str(&text).map_err(|source| {
+	let body: OAuthToken = serde_json::from_str(&text).map_err(|source| {
 		MinecraftAuthenticationError::DeserializeResponse {
 			source: source.into(),
 			raw: safe_error_response(&text),
@@ -502,6 +429,11 @@ async fn oauth_token(
 		}
 	})?;
 
+	expiration(current_date, body.expires_in)
+		.map_err(|_| MinecraftAuthenticationError::InvalidExpiry)?;
+	if body.access_token.is_empty() || body.refresh_token.is_empty() {
+		return Err(MinecraftAuthenticationError::InvalidProfile);
+	}
 	Ok(RequestWithDate {
 		date: current_date,
 		value: body,
@@ -547,7 +479,7 @@ async fn oauth_refresh(
 			step: MinecraftAuthStep::RefreshOAuthToken,
 		})?;
 
-	let body = serde_json::from_str(&text).map_err(|source| {
+	let body: OAuthToken = serde_json::from_str(&text).map_err(|source| {
 		MinecraftAuthenticationError::DeserializeResponse {
 			source: source.into(),
 			raw: safe_error_response(&text),
@@ -556,6 +488,11 @@ async fn oauth_refresh(
 		}
 	})?;
 
+	expiration(current_date, body.expires_in)
+		.map_err(|_| MinecraftAuthenticationError::InvalidExpiry)?;
+	if body.access_token.is_empty() || body.refresh_token.is_empty() {
+		return Err(MinecraftAuthenticationError::InvalidProfile);
+	}
 	Ok(RequestWithDate {
 		date: current_date,
 		value: body,
@@ -579,7 +516,7 @@ async fn sisu_authorize(
 	access_token: &str,
 	device_token: &str,
 	key: &DeviceTokenKey,
-	current_date: DateTime<Utc>,
+	current_date: Timestamp,
 ) -> Result<RequestWithDate<SisuAuthorize>, MinecraftAuthenticationError> {
 	let res = send_signed_request(
 		None,
@@ -620,7 +557,7 @@ async fn xsts_authorize(
 	authorize: SisuAuthorize,
 	device_token: &str,
 	key: &DeviceTokenKey,
-	current_date: DateTime<Utc>,
+	current_date: Timestamp,
 ) -> Result<RequestWithDate<DeviceToken>, MinecraftAuthenticationError> {
 	let res = send_signed_request(
 		None,
@@ -653,7 +590,9 @@ struct MinecraftToken {
 	// pub username: String,
 	pub access_token: String,
 	// pub token_type: String,
-	// pub expires_in: u64,
+	pub expires_in: u64,
+	#[serde(skip, default = "Timestamp::now")]
+	pub expires: Timestamp,
 }
 
 #[tracing::instrument(skip_all)]
@@ -701,7 +640,7 @@ async fn minecraft_token(
 			step: MinecraftAuthStep::MinecraftToken,
 		})?;
 
-	let token: MinecraftToken = serde_json::from_str(&text).map_err(|source| {
+	let mut token: MinecraftToken = serde_json::from_str(&text).map_err(|source| {
 		MinecraftAuthenticationError::DeserializeResponse {
 			source: source.into(),
 			raw: safe_error_response(&text),
@@ -712,154 +651,13 @@ async fn minecraft_token(
 	if token.access_token.is_empty() {
 		return Err(MinecraftAuthenticationError::InvalidProfile);
 	}
+	token.expires = expiration(Timestamp::now(), token.expires_in)
+		.map_err(|_| MinecraftAuthenticationError::InvalidExpiry)?;
 	Ok(token)
 }
 
-#[derive(Deserialize, Serialize, Debug, Copy, Clone, PartialEq, Eq)]
-#[serde(rename_all = "UPPERCASE")]
-pub enum MinecraftSkinVariant {
-	/// The classic player model, with arms that are 4 pixels wide.
-	Classic,
-	/// The slim player model, with arms that are 3 pixels wide.
-	Slim,
-	/// The player model is unknown.
-	#[serde(other)]
-	Unknown, // Defensive handling of unexpected Mojang API return values to
-	         // prevent breaking the entire profile parsing
-}
-
-#[derive(Deserialize, Serialize, Debug, Copy, Clone, PartialEq, Eq)]
-#[serde(rename_all = "UPPERCASE")]
-pub enum MinecraftCharacterExpressionState {
-	/// This expression is selected for being displayed ingame.
-	///
-	/// At the moment, at most one expression can be selected at a time.
-	Active,
-	/// This expression is not selected for being displayed ingame.
-	Inactive,
-	/// The expression selection status is unknown.
-	#[serde(other)]
-	Unknown, // Defensive handling of unexpected Mojang API return values to
-	         // prevent breaking the entire profile parsing
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone)]
-pub struct MinecraftSkin {
-	/// The UUID of this skin object.
-	///
-	/// As of 2025-04-08, in the production Mojang profile endpoint this UUID
-	/// changes every time the player changes their skin, even if the skin
-	/// texture is the same as before.
-	pub id: Uuid,
-	/// The selection state of the skin.
-	///
-	/// As of 2025-04-08, in the production Mojang profile endpoint this
-	/// is always `ACTIVE`, as only a single skin representing the current
-	/// skin is returned.
-	pub state: MinecraftCharacterExpressionState,
-	/// The URL to the skin texture.
-	///
-	/// As of 2025-04-08, in the production Mojang profile endpoint the file
-	/// name for this URL is a hash of the skin texture, so that different
-	/// players using the same skin texture will share a texture URL.
-	pub url: Arc<Url>,
-	/// A hash of the skin texture.
-	///
-	/// As of 2025-04-08, in the production Mojang profile endpoint this
-	/// is always set and the same as the file name of the skin texture URL.
-	#[serde(
-        default, // Defensive handling of unexpected Mojang API return values to
-                 // prevent breaking the entire profile parsing
-        rename = "textureKey"
-    )]
-	pub texture_key: Option<Arc<str>>,
-	/// The player model variant this skin is for.
-	pub variant: MinecraftSkinVariant,
-	/// User-friendly name for the skin.
-	///
-	/// As of 2025-04-08, in the production Mojang profile endpoint this is
-	/// only set if the player has not set a custom skin, and this skin object
-	/// is therefore the default skin for the player's UUID.
-	#[serde(
-		default,
-		rename = "alias",
-		deserialize_with = "normalize_skin_alias_case"
-	)]
-	pub name: Option<String>,
-}
-
-impl MinecraftSkin {
-	/// Robustly computes the texture key for this skin, falling back to its
-	/// URL file name and finally to the skin UUID when necessary.
-	pub fn texture_key(&self) -> Arc<str> {
-		self.texture_key.as_ref().cloned().unwrap_or_else(|| {
-			self.url
-				.path_segments()
-				.and_then(|mut path_segments| path_segments.next_back().map(String::from))
-				.unwrap_or_else(|| self.id.as_simple().to_string())
-				.into()
-		})
-	}
-}
-
-fn normalize_skin_alias_case<'de, D: Deserializer<'de>>(
-	deserializer: D,
-) -> Result<Option<String>, D::Error> {
-	// Skin aliases have been spotted to be returned in all caps, so make sure
-	// they are normalized to a prettier title case
-	Ok(<Option<Cow<'_, str>>>::deserialize(deserializer)?.map(|alias| alias.to_title_case()))
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone)]
-pub struct MinecraftCape {
-	/// The UUID of the cape.
-	pub id: Uuid,
-	/// The selection state of the cape.
-	pub state: MinecraftCharacterExpressionState,
-	/// The URL to the cape texture.
-	pub url: Arc<Url>,
-	/// The user-friendly name for the cape.
-	#[serde(rename = "alias")]
-	pub name: Arc<str>,
-}
-
-#[derive(Deserialize, Serialize, Debug, Default, Clone)]
-pub struct MinecraftProfile {
-	/// The UUID of the player.
-	#[serde(default)]
-	pub id: Uuid,
-	/// The username of the player.
-	pub name: String,
-	/// The skins the player is known to have.
-	///
-	/// As of 2025-04-08, in the production Mojang profile endpoint every
-	/// player has a single skin.
-	pub skins: Vec<MinecraftSkin>,
-	/// The capes the player is known to have.
-	pub capes: Vec<MinecraftCape>,
-	/// The instant when the profile was fetched. See also [Self::is_fresh].
-	#[serde(skip)]
-	pub fetch_time: Option<Instant>,
-}
-
-impl MinecraftProfile {
-	/// Returns the currently selected skin for this profile.
-	pub fn current_skin(&self) -> crate::Result<&MinecraftSkin> {
-		self.skins
-			.iter()
-			.find(|skin| skin.state == MinecraftCharacterExpressionState::Active)
-			// There should always be one active skin, even when the player uses their default skin
-			.ok_or_else(|| Error::OtherError("No active skin found".into()))
-	}
-
-	/// Returns the currently selected cape for this profile.
-	pub fn current_cape(&self) -> Option<&MinecraftCape> {
-		self.capes
-			.iter()
-			.find(|cape| cape.state == MinecraftCharacterExpressionState::Active)
-	}
-}
-
+mod profile;
+pub use profile::*;
 #[tracing::instrument(skip_all)]
 async fn minecraft_profile(token: &str) -> Result<MinecraftProfile, MinecraftAuthenticationError> {
 	let res = auth_retry(|| {
@@ -917,9 +715,19 @@ async fn minecraft_profile(token: &str) -> Result<MinecraftProfile, MinecraftAut
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct MinecraftEntitlements {}
+struct MinecraftEntitlements {
+	items: Vec<MinecraftEntitlement>,
+}
+#[derive(Deserialize)]
+struct MinecraftEntitlement {
+	name: String,
+}
 
 #[tracing::instrument(skip_all)]
+pub(crate) async fn verify_license(token: &str) -> Result<(), MinecraftAuthenticationError> {
+	minecraft_entitlements(token).await.map(|_| ())
+}
+
 async fn minecraft_entitlements(
 	token: &str,
 ) -> Result<MinecraftEntitlements, MinecraftAuthenticationError> {
@@ -954,14 +762,22 @@ async fn minecraft_entitlements(
 			step: MinecraftAuthStep::MinecraftEntitlements,
 		})?;
 
-	serde_json::from_str(&text).map_err(|source| {
+	let entitlements: MinecraftEntitlements = serde_json::from_str(&text).map_err(|source| {
 		MinecraftAuthenticationError::DeserializeResponse {
 			source: source.into(),
 			raw: safe_error_response(&text),
 			step: MinecraftAuthStep::MinecraftEntitlements,
 			status_code: status,
 		}
-	})
+	})?;
+	if !entitlements
+		.items
+		.iter()
+		.any(|item| item.name == "game_minecraft")
+	{
+		return Err(MinecraftAuthenticationError::MissingEntitlement);
+	}
+	Ok(entitlements)
 }
 
 // auth utils
@@ -996,147 +812,6 @@ where
 	resp
 }
 
-pub struct DeviceTokenKey {
-	pub id: Uuid,
-	pub key: SigningKey,
-	pub x: String,
-	pub y: String,
-}
-
-#[tracing::instrument(skip_all)]
-fn generate_key() -> Result<DeviceTokenKey, MinecraftAuthenticationError> {
-	let uuid = Uuid::new_v4();
-
-	let signing_key = SigningKey::random(&mut OsRng);
-	let public_key = VerifyingKey::from(&signing_key);
-
-	let encoded_point = public_key.to_encoded_point(false);
-
-	Ok(DeviceTokenKey {
-		id: uuid,
-		key: signing_key,
-		x: BASE64_URL_SAFE_NO_PAD.encode(
-			encoded_point
-				.x()
-				.ok_or_else(|| MinecraftAuthenticationError::ReadingPublicKey)?,
-		),
-		y: BASE64_URL_SAFE_NO_PAD.encode(
-			encoded_point
-				.y()
-				.ok_or_else(|| MinecraftAuthenticationError::ReadingPublicKey)?,
-		),
-	})
-}
-
-struct SignedRequestResponse<T> {
-	pub headers: HeaderMap,
-	pub current_date: DateTime<Utc>,
-	pub body: T,
-}
-
-#[tracing::instrument(skip_all)]
-async fn send_signed_request<T: DeserializeOwned>(
-	authorization: Option<&str>,
-	url: &str,
-	url_path: &str,
-	raw_body: serde_json::Value,
-	key: &DeviceTokenKey,
-	step: MinecraftAuthStep,
-	current_date: DateTime<Utc>,
-) -> Result<SignedRequestResponse<T>, MinecraftAuthenticationError> {
-	let auth = authorization.map_or(Vec::new(), |v| v.as_bytes().to_vec());
-
-	let body = serde_json::to_vec(&raw_body).map_err(|source| {
-		MinecraftAuthenticationError::SerializeBody {
-			source: source.into(),
-			step,
-		}
-	})?;
-	let time: u128 = { ((current_date.timestamp() as u128) + 11644473600) * 10000000 };
-
-	let mut buffer = Vec::new();
-	buffer.extend_from_slice(&1_u32.to_be_bytes()[..]);
-	buffer.push(0_u8);
-	buffer.extend_from_slice(&(time as u64).to_be_bytes()[..]);
-	buffer.push(0_u8);
-	buffer.extend_from_slice("POST".as_bytes());
-	buffer.push(0_u8);
-	buffer.extend_from_slice(url_path.as_bytes());
-	buffer.push(0_u8);
-	buffer.extend_from_slice(&auth);
-	buffer.push(0_u8);
-	buffer.extend_from_slice(&body);
-	buffer.push(0_u8);
-
-	let ecdsa_sig: Signature = key.key.sign(&buffer);
-
-	let mut sig_buffer = Vec::new();
-	sig_buffer.extend_from_slice(&1_i32.to_be_bytes()[..]);
-	sig_buffer.extend_from_slice(&(time as u64).to_be_bytes()[..]);
-	sig_buffer.extend_from_slice(&ecdsa_sig.r().to_bytes());
-	sig_buffer.extend_from_slice(&ecdsa_sig.s().to_bytes());
-
-	let signature = BASE64_STANDARD.encode(&sig_buffer);
-
-	let res = auth_retry(|| {
-		let mut request = crate::transport::post(url)
-			.header("Content-Type", "application/json; charset=utf-8")
-			.header("Accept", "application/json")
-			.header("Signature", &signature);
-
-		if url != "https://sisu.xboxlive.com/authorize" {
-			request = request.header("x-xbl-contract-version", "1");
-		}
-
-		if let Some(auth) = authorization {
-			request = request.header("Authorization", auth);
-		}
-
-		request.body(body.clone()).send()
-	})
-	.await
-	.map_err(|source| MinecraftAuthenticationError::Request { source, step })?;
-
-	let status = res.status();
-	if !status.is_success() {
-		return Err(MinecraftAuthenticationError::HttpStatus {
-			step,
-			status_code: status,
-		});
-	}
-	let headers = res.headers().clone();
-
-	let current_date = get_date_header(&headers);
-
-	let body = res
-		.text()
-		.await
-		.map_err(|source| MinecraftAuthenticationError::Request { source, step })?;
-
-	let body = serde_json::from_str(&body).map_err(|source| {
-		MinecraftAuthenticationError::DeserializeResponse {
-			source: source.into(),
-			raw: safe_error_response(&body),
-			step,
-			status_code: status,
-		}
-	})?;
-	Ok(SignedRequestResponse {
-		headers,
-		current_date,
-		body,
-	})
-}
-
-#[tracing::instrument(skip_all)]
-fn get_date_header(headers: &HeaderMap) -> DateTime<Utc> {
-	headers
-		.get(reqwest::header::DATE)
-		.and_then(|x| x.to_str().ok())
-		.and_then(|x| DateTime::parse_from_rfc2822(x).ok())
-		.map_or(Utc::now(), |x| x.with_timezone(&Utc))
-}
-
 #[tracing::instrument(skip_all)]
 fn generate_oauth_challenge() -> String {
 	let mut rng = rand::thread_rng();
@@ -1158,8 +833,8 @@ mod tests {
 			pair: DeviceTokenPair {
 				key: generate_key().expect("test key"),
 				token: DeviceToken {
-					issue_instant: Utc::now(),
-					not_after: Utc::now(),
+					issue_instant: Timestamp::now(),
+					not_after: Timestamp::now(),
 					token: "private-device-token".into(),
 					display_claims: HashMap::new(),
 				},
@@ -1256,9 +931,9 @@ mod tests {
 		let error = serde_json::from_str::<ClosedVariant>(raw).unwrap_err();
 		let redacted: RedactedJsonError = error.into();
 		assert!(!format!("{redacted:?} {redacted}").contains("access-token-should-not-appear"));
-		assert!(expiration(Utc::now(), 0).is_err());
-		assert!(expiration(Utc::now(), u64::MAX).is_err());
-		assert!(expiration(Utc::now(), 3600).is_ok());
+		assert!(expiration(Timestamp::now(), 0).is_err());
+		assert!(expiration(Timestamp::now(), u64::MAX).is_err());
+		assert!(expiration(Timestamp::now(), 3600).is_ok());
 	}
 	#[test]
 	fn malformed_auth_response_cannot_expose_tokens() {
@@ -1278,3 +953,6 @@ mod tests {
 		assert!(!format!("{error}").contains("refresh-secret"));
 	}
 }
+
+mod signing;
+use signing::{DeviceTokenKey, generate_key, get_date_header, send_signed_request};

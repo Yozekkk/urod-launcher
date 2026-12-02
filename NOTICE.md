@@ -29,3 +29,13 @@ The new interface embeds Geologica and Inter variable fonts from the Google
 Fonts repositories. Their SIL Open Font License notices are retained at
 apps/app-frontend/public/fonts/OFL-Geologica.txt and OFL-Inter.txt.
 The historical seasonal artwork has been removed from UrodLauncher.
+
+Pre-Release 2.0.0: screenshot chronological sorting in GalleryPage.vue is adapted
+from Modrinth `apps/app-frontend/src/components/ui/screenshots-page/index.vue`,
+Copyright Rinth, Inc. and contributors, GPL-3.0-only. Local upstream revision:
+1d0aac58b5f22a00d921e9b68db574ea82ede8cb
+
+Local playtime checkpoints in packages/launcher-core/src/statistics.rs adapt the
+monotonic process timing in Modrinth packages/app-lib/src/state/process.rs at the
+same revision, Copyright Rinth, Inc. and contributors, GPL-3.0-only. Persistence
+and per-account aggregation are UrodLauncher adaptations.

@@ -1,7 +1,7 @@
 //! Ely.by's documented launcher protocol; no password or TOTP persistence.
 //! OAuth is optional and requires a separately registered confidential application.
 use crate::{AccountProvider, GameIdentity, GameSession, vault};
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use url::Url;
@@ -114,7 +114,7 @@ struct ElyCredentials {
 	#[zeroize(skip)]
 	profile: ElyProfile,
 	#[zeroize(skip)]
-	expires: DateTime<Utc>,
+	expires: Timestamp,
 	#[zeroize(skip)]
 	oauth: bool,
 }
@@ -249,7 +249,7 @@ impl ElyAuthEngine {
 			refresh_token: None,
 			client_token,
 			profile: profile.clone(),
-			expires: Utc::now() + Duration::hours(24),
+			expires: Timestamp::now() + SignedDuration::from_hours(24),
 			oauth: false,
 		};
 		save(&credentials).await?;
@@ -313,7 +313,7 @@ impl ElyAuthEngine {
 			credentials.access_token.zeroize();
 			credentials.access_token = token.access_token;
 			credentials.profile = profile;
-			credentials.expires = Utc::now() + Duration::hours(24);
+			credentials.expires = Timestamp::now() + SignedDuration::from_hours(24);
 		}
 		if credentials.profile.uuid != uuid {
 			return Err(ElyAuthError::InvalidResponse);
@@ -323,7 +323,9 @@ impl ElyAuthEngine {
 	}
 	pub async fn session(&self, uuid: Uuid) -> Result<GameSession> {
 		let credentials = load(uuid).await?;
-		if credentials.expires <= Utc::now() + Duration::minutes(5) || !self.validate(uuid).await? {
+		if credentials.expires <= Timestamp::now() + SignedDuration::from_mins(5)
+			|| !self.validate(uuid).await?
+		{
 			self.refresh(uuid).await?;
 		}
 		let credentials = load(uuid).await?;
@@ -370,11 +372,11 @@ async fn save(credentials: &ElyCredentials) -> Result<()> {
 		.await
 		.map_err(|_| ElyAuthError::SecureStorage)
 }
-fn expires(seconds: i64) -> Result<DateTime<Utc>> {
+fn expires(seconds: i64) -> Result<Timestamp> {
 	if !(1..=604800).contains(&seconds) {
 		return Err(ElyAuthError::InvalidResponse);
 	}
-	Ok(Utc::now() + Duration::seconds(seconds))
+	Ok(Timestamp::now() + SignedDuration::from_secs(seconds))
 }
 fn profile(profile: LegacyProfile) -> Result<ElyProfile> {
 	if profile.id.is_nil()

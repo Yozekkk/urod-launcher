@@ -149,11 +149,12 @@ impl Engine {
 			if file.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) {
 				return Err(Error::Invalid("modpack archive contains symlink".into()));
 			}
-			safe_relative(file.name())?;
-			let relative = if let Some(path) = file.name().strip_prefix("client-overrides/") {
+			let name = file.name()?.into_owned();
+			safe_relative(&name)?;
+			let relative = if let Some(path) = name.strip_prefix("client-overrides/") {
 				Some(path.to_string())
 			} else {
-				file.name().strip_prefix("overrides/").map(str::to_string)
+				name.strip_prefix("overrides/").map(str::to_string)
 			};
 			if let Some(relative) = relative {
 				safe_relative(&relative)?;
@@ -174,7 +175,7 @@ impl Engine {
 						"modpack overrides collide with a downloaded file".into(),
 					));
 				}
-				let client = file.name().starts_with("client-overrides/");
+				let client = name.starts_with("client-overrides/");
 				if !override_names.insert(relative.to_ascii_lowercase()) {
 					let Some((_, previous_client)) = overrides.get(&relative) else {
 						return Err(Error::Invalid(

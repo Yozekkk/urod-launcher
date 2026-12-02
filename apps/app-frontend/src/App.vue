@@ -23,11 +23,14 @@ import ElyLoginDialog from './components/ElyLoginDialog.vue'
 import LibraryPage from './components/LibraryPage.vue'
 const SkinsPage = defineAsyncComponent(() => import('./components/SkinsPage.vue'))
 import ContentPage from './components/ContentPage.vue'
+import GalleryPage from './components/GalleryPage.vue'
+import AccountStatistics from './components/AccountStatistics.vue'
+import NewsFeed from './components/NewsFeed.vue'
 import CustomizationPanel from './components/CustomizationPanel.vue'
 import { applyCustomization, normalizeCustomization } from './customization'
 import OperationPanel from './components/OperationPanel.vue'
 import { operationPercent, useGameOperations } from './game-operations'
-import { parseLauncherRoute, type Page } from './routes'
+import { parseLauncherRoute, canonicalLauncherHash, type Page } from './routes'
 import { type Account, type Settings, type Skin, type Snapshot } from './models'
 import { gameApi } from './game-api'
 import { configureEditionInstaller } from './edition-installer'
@@ -41,15 +44,15 @@ const navigation = computed<{ id: Page; label: string; icon: string }[]>(() =>
 		? [
 				{ id: 'library', label: 'Library', icon: 'folder' },
 				{ id: 'content', label: 'Catalog', icon: 'game' },
+				{ id: 'gallery', label: 'Gallery', icon: 'game' },
 				{ id: 'accounts', label: 'Accounts', icon: 'accounts' },
-				{ id: 'skins', label: 'Skins', icon: 'accounts' },
 				{ id: 'settings', label: 'Settings', icon: 'settings' },
 			]
 		: [
 				{ id: 'library', label: 'Библиотека', icon: 'folder' },
 				{ id: 'content', label: 'Каталог', icon: 'game' },
+				{ id: 'gallery', label: 'Галерея', icon: 'game' },
 				{ id: 'accounts', label: messages.navigation.accounts, icon: 'accounts' },
-				{ id: 'skins', label: 'Скины', icon: 'accounts' },
 				{ id: 'settings', label: messages.navigation.settings, icon: 'settings' },
 			],
 )
@@ -185,6 +188,8 @@ const nicknameInput = ref<HTMLInputElement | null>(null)
 const nickname = ref('')
 const nicknameError = ref('')
 const selectedUuid = ref('')
+const accountSection = ref<'skins' | 'statistics' | null>(null)
+const skinAccessLoading = ref(false)
 const editNickname = ref('')
 const deleting = ref(false)
 const activeAccount = computed(() => snapshot.value?.accounts.find((account) => account.active))
@@ -225,7 +230,7 @@ function showElyLogin() {
 }
 function updateRoute() {
 	const route = parseLauncherRoute(location.hash)
-	const canonical = `#/${route.page}${route.detail ? `/${route.detail}` : ''}`
+	const canonical = canonicalLauncherHash(location.hash)
 	if (location.hash !== canonical) window.history.replaceState(null, '', canonical)
 	page.value = route.page
 	routeDetail.value = route.detail
@@ -234,6 +239,7 @@ function focusMain() {
 	document.getElementById('main-content')?.focus()
 }
 function setPage(value: Page) {
+	accountSection.value = null
 	location.hash = `/${value}`
 	page.value = value
 	error.value = ''
@@ -328,6 +334,25 @@ async function addOffline() {
 	}
 	if (await mutate('add_offline', { nickname: nickname.value }, 'Офлайн аккаунт добавлен'))
 		offlineDialog.value?.close()
+}
+async function showAccountSkins() {
+	if (!selectedAccount.value || skinAccessLoading.value) return
+	const account = selectedAccount.value.uuid
+	skinAccessLoading.value = true
+	try {
+		await invoke('skin_access', { account })
+		if (selectedAccount.value?.uuid !== account) return
+		accountDialog.value?.close()
+		accountSection.value = 'skins'
+	} catch (reason) {
+		error.value = String(reason)
+	} finally {
+		skinAccessLoading.value = false
+	}
+}
+function showAccountStatistics() {
+	accountDialog.value?.close()
+	accountSection.value = 'statistics'
 }
 function showAccount(account: Account) {
 	selectedUuid.value = account.uuid
@@ -453,8 +478,7 @@ onMounted(() => {
 	window.addEventListener('online', connectivity)
 	window.addEventListener('offline', connectivity)
 	void listen<string>('urod-route', (event) => {
-		const parsed = parseLauncherRoute(event.payload)
-		location.hash = `/${parsed.page}${parsed.detail ? `/${parsed.detail}` : ''}`
+		location.hash = canonicalLauncherHash(event.payload)
 		updateRoute()
 	})
 		.then((cleanup) => {
@@ -642,13 +666,27 @@ onUnmounted(() => {
 					:operations="operations"
 					:release-channel="snapshot.settings.release_channel || 'stable'"
 				/>
-				<SkinsPage
-					v-else-if="page === 'skins'"
-					:accounts="snapshot?.accounts || []"
-					:active-account="activeAccount"
-					:reduced-motion="!!snapshot?.settings.reduced_motion"
-					@applied="(account) => loadSkin(account, true)"
-				/>
+				<GalleryPage v-else-if="page === 'gallery'" />
+				<section
+					v-else-if="page === 'accounts' && accountSection && selectedAccount"
+					class="page accounts-page"
+				>
+					<button class="button secondary" @click="accountSection = null">← Аккаунты</button>
+					<SkinsPage
+						v-if="accountSection === 'skins'"
+						:key="selectedAccount.uuid"
+						:accounts="[selectedAccount]"
+						:active-account="selectedAccount"
+						:reduced-motion="!!snapshot?.settings.reduced_motion"
+						@applied="(account) => loadSkin(account, true)"
+					/>
+					<AccountStatistics
+						v-else
+						:key="selectedAccount.uuid"
+						:account="selectedAccount.uuid"
+						:nickname="selectedAccount.nickname"
+					/>
+				</section>
 				<section v-else-if="page === 'accounts'" class="page accounts-page">
 					<div class="page-heading">
 						<div>
@@ -1092,7 +1130,7 @@ onUnmounted(() => {
 										<label for="game-directory">Папка игры · будущая настройка</label
 										><input
 											id="game-directory"
-											:value="`${snapshot.data_dir}/instances`"
+											:value="`${snapshot.settings.game_directory}/instances`"
 											readonly
 											name="game-directory"
 											autocomplete="off"
@@ -1128,7 +1166,7 @@ onUnmounted(() => {
 			</template>
 		</main>
 		<aside
-			v-if="page === 'library' || page === 'content' || page === 'skins'"
+			v-if="page === 'library' || page === 'content' || page === 'gallery' || page === 'skins'"
 			class="figma-news"
 			:class="{
 				'figma-pack-log': page === 'library' && !!routeDetail,
@@ -1175,10 +1213,7 @@ onUnmounted(() => {
 				</div>
 			</template>
 			<template v-else>
-				<h2>НОВОСТИ</h2>
-				<a href="https://t.me/YrodNews" target="_blank" rel="noopener noreferrer"
-					>Открыть официальный канал новостей</a
-				>
+				<NewsFeed />
 			</template>
 		</aside>
 		<dialog
@@ -1264,10 +1299,25 @@ onUnmounted(() => {
 				</div>
 				<h2 id="account-title">{{ selectedAccount.nickname }}</h2>
 				<p class="profile-type">{{ accountType(selectedAccount) }}</p>
+				<div class="profile-actions">
+					<button class="button secondary" @click="showAccountStatistics">Статистика</button>
+					<button
+						v-if="selectedAccount.kind === 'microsoft'"
+						class="button secondary"
+						:disabled="skinAccessLoading"
+						@click="showAccountSkins"
+					>
+						{{ skinAccessLoading ? 'Проверяем лицензию…' : 'Управление скинами' }}
+					</button>
+					<p v-else>Управление скинами доступно только лицензионному аккаунту Microsoft.</p>
+				</div>
 				<div class="uuid-field">
 					<span>UUID</span><code>{{ selectedAccount.uuid }}</code>
 				</div>
-				<div v-if="skins[selectedUuid]?.texture" class="skin-preview">
+				<div
+					v-if="selectedAccount.kind === 'microsoft' && skins[selectedUuid]?.texture"
+					class="skin-preview"
+				>
 					<img
 						:src="skins[selectedUuid]?.texture || ''"
 						width="192"
@@ -1289,7 +1339,7 @@ onUnmounted(() => {
 						</p>
 					</div>
 				</div>
-				<p v-else class="skin-fallback">
+				<p v-else-if="selectedAccount.kind === 'microsoft'" class="skin-fallback">
 					{{
 						skinLoading[selectedUuid]
 							? 'Загружаем скин…'
@@ -1317,7 +1367,7 @@ onUnmounted(() => {
 							Сохранить
 						</button>
 					</div>
-					<p class="field-help">При смене никнейма изменится и офлайн UUID.</p>
+					<p class="field-help">UUID и локальная статистика сохраняются при смене никнейма.</p>
 				</form>
 				<div v-if="error" class="banner error" role="alert">{{ error }}</div>
 				<div class="profile-actions">
@@ -1334,14 +1384,7 @@ onUnmounted(() => {
 						:disabled="busy || !online"
 						@click="refreshAccount"
 					>
-						<AppIcon name="refresh" :size="17" />Обновить данные профиля</button
-					><button
-						v-else
-						class="button subtle full-width"
-						:disabled="skinLoading[selectedUuid] || !online"
-						@click="loadSkin(selectedAccount, true)"
-					>
-						<AppIcon name="refresh" :size="17" />Обновить скин
+						<AppIcon name="refresh" :size="17" />Обновить данные профиля
 					</button>
 					<div v-if="deleting" class="delete-confirm">
 						<p>

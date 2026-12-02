@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::shared::ContentType;
@@ -61,7 +61,7 @@ pub enum SkippedReason {
 pub struct Version {
     pub id: String,
     pub project_id: String,
-    pub date_published: DateTime<Utc>,
+    pub date_published: Timestamp,
     #[serde(default)]
     pub dependencies: Vec<Dependency>,
     #[serde(default)]

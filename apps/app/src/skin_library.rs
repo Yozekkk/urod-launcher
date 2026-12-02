@@ -255,6 +255,7 @@ pub async fn local_skin(store: &Store, account: &str) -> Result<Option<Skin>> {
 	let bytes = read_skin(store, &item.id).await?;
 	Ok(Some(render(&bytes, "local", "ready")?))
 }
+#[cfg(test)]
 pub async fn apply_local(store: &Store, account: &str, id: &str) -> Result<Vec<SavedSkin>> {
 	store.account(account).await?;
 	read_skin(store, id).await?;

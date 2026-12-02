@@ -5,7 +5,7 @@ edition = "2024"
 license = "GPL-3.0-only"
 [dependencies]
 async-trait = "0.1"
-chrono = { version = "0.4", features = ["serde"] }
+jiff = { version = "0.2.37", default-features = false, features = ["std", "serde"] }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 utoipa = { version = "5", optional = true }

@@ -317,6 +317,10 @@ impl DownloadManager {
 		Err(Error::Invalid("too many HTTPS redirects".into()))
 	}
 	#[cfg(test)]
+	pub(crate) fn has_fixtures(&self) -> bool {
+		!self.fixtures.lock().unwrap().is_empty()
+	}
+	#[cfg(test)]
 	pub(crate) fn fixture(&self, url: &str, bytes: Vec<u8>) {
 		self.fixtures.lock().unwrap().insert(url.into(), bytes);
 	}

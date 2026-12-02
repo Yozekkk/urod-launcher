@@ -9,7 +9,7 @@ use std::{
 };
 
 const RUNTIME_INDEX: &str = "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
-const PREPARE_LIMIT: Duration = Duration::from_secs(120);
+const PREPARE_LIMIT: Duration = Duration::from_secs(600);
 const PROBE_LIMIT: Duration = Duration::from_secs(5);
 fn executable() -> &'static str {
 	if cfg!(windows) { "java.exe" } else { "java" }
@@ -328,12 +328,25 @@ async fn finish_preparation(
 		Err(_) => Err(java_error(
 			instance,
 			required,
-			"Не удалось автоматически подготовить Java за 2 минуты. Выберите Java вручную или повторите попытку.",
+			"Не удалось автоматически подготовить Java за 10 минут. Проверьте сеть и повторите попытку.",
 		)),
 	}
 }
 impl Engine {
 	pub(crate) async fn managed_java(&self, required: u32, op: &Operation) -> Result<JavaRuntime> {
+		#[cfg(target_os = "linux")]
+		if Path::new("/etc/NIXOS").exists() {
+			#[cfg(test)]
+			if self.downloads.has_fixtures() {
+				return self.mojang_java(required, op).await;
+			}
+			if required != 16 {
+				return self.nix_java(required, op).await;
+			}
+		}
+		self.mojang_java(required, op).await
+	}
+	async fn mojang_java(&self, required: u32, op: &Operation) -> Result<JavaRuntime> {
 		let index: BTreeMap<String, BTreeMap<String, Vec<Release>>> =
 			self.downloads.json(RUNTIME_INDEX, op).await?;
 		let releases = index.get(platform()?).ok_or_else(|| {
@@ -464,6 +477,16 @@ impl Engine {
 			}
 		}
 		op.check()?;
+		#[cfg(target_os = "linux")]
+		if Path::new("/etc/NIXOS").exists() && required == 16 {
+			#[cfg(test)]
+			let real_runtime = !self.downloads.has_fixtures();
+			#[cfg(not(test))]
+			let real_runtime = true;
+			if real_runtime {
+				self.wrap_fhs_java(stage.path(), op).await?;
+			}
+		}
 		let runtime = validate_major(
 			check_java(&stage.path().join("bin").join(executable())).await?,
 			required,
@@ -480,6 +503,96 @@ impl Engine {
 				.into_owned(),
 			..runtime
 		})
+	}
+	#[cfg(target_os = "linux")]
+	async fn nix_java(&self, required: u32, op: &Operation) -> Result<JavaRuntime> {
+		if !(8..=30).contains(&required) {
+			return Err(Error::Invalid("Unsupported Java version".into()));
+		}
+		let root = self.root.join("java");
+		tokio::fs::create_dir_all(&root).await?;
+		let destination = root.join(format!("nix-{required}"));
+		if let Ok(runtime) = check_java(&destination.join("bin/java")).await {
+			return validate_major(runtime, required, "runtime");
+		}
+		op.progress("java", 0, 0, &format!("Устанавливаем Nix Java {required}…"));
+		// Only an integer selects an attribute; no shell or user-supplied Nix expression.
+		// Nix verifies store paths/substitute signatures and retains a GC root locally.
+		let expression = format!("let p = import <nixpkgs> {{}}; in p.jdk{required}");
+		let status = op
+			.wait(async {
+				Ok(tokio::process::Command::new("nix-build")
+					.args(["--expr", &expression, "--out-link"])
+					.arg(&destination)
+					.stdin(std::process::Stdio::null())
+					.stdout(std::process::Stdio::null())
+					.kill_on_drop(true)
+					.status()
+					.await?)
+			})
+			.await?;
+		if !status.success() {
+			return Err(Error::Invalid(format!(
+				"Nix не смог установить Java {required}. Проверьте доступ к nixpkgs и cache.nixos.org; подробности в журнале запуска."
+			)));
+		}
+		validate_major(
+			check_java(&destination.join("bin/java")).await?,
+			required,
+			"runtime",
+		)
+	}
+	#[cfg(target_os = "linux")]
+	async fn wrap_fhs_java(&self, stage: &Path, op: &Operation) -> Result<()> {
+		use std::os::unix::fs::PermissionsExt;
+		let runner = self.root.join("java/.nix-fhs");
+		let expression = r#"let p = import <nixpkgs> {}; in p.buildFHSEnv {
+ name = "urod-java-fhs";
+ targetPkgs = p: with p; [ zlib glib alsa-lib libGL libX11 libXext libXrender libXtst libXi fontconfig freetype ];
+ runScript = p.writeShellScript "java-exec" "exec \"$@\"";
+ }"#;
+		let status = op
+			.wait(async {
+				Ok(tokio::process::Command::new("nix-build")
+					.args(["--expr", expression, "--out-link"])
+					.arg(&runner)
+					.stdin(std::process::Stdio::null())
+					.stdout(std::process::Stdio::null())
+					.kill_on_drop(true)
+					.status()
+					.await?)
+			})
+			.await?;
+		if !status.success() {
+			return Err(Error::Invalid(
+				"Не удалось подготовить Nix FHS для Java 16".into(),
+			));
+		}
+		let runner = tokio::fs::canonicalize(runner)
+			.await?
+			.join("bin/urod-java-fhs");
+		let bin = stage.join("bin/java");
+		tokio::fs::rename(&bin, stage.join("bin/java.real")).await?;
+		let script = format!(
+			"#!/bin/sh\nexec '{}' \"$(dirname -- \"$0\")/java.real\" \"$@\"\n",
+			runner.display()
+		);
+		tokio::fs::write(&bin, script).await?;
+		tokio::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).await?;
+		Ok(())
+	}
+	pub async fn install_java(&self, required: u32) -> Result<JavaRuntime> {
+		if !(8..=30).contains(&required) {
+			return Err(Error::Invalid("Некорректная версия Java".into()));
+		}
+		let _guard = self.mutation.lock().await;
+		let op = self.begin("java_install", None);
+		let result = tokio::time::timeout(PREPARE_LIMIT, op.wait(self.managed_java(required, &op)))
+			.await
+			.map_err(|_| Error::Invalid("Установка Java превысила 10 минут".into()))
+			.and_then(|r| r);
+		op.finish(&result);
+		result
 	}
 	pub async fn required_java(&self, instance_id: &str) -> Result<u32> {
 		let instance = self.instance(instance_id).await?;
@@ -731,6 +844,48 @@ mod tests {
 		}
 	}
 
+	#[cfg(all(unix, target_arch = "x86_64"))]
+	#[tokio::test]
+	async fn managed_runtime_publishes_verified_files_and_materializes_safe_links() {
+		use sha1::{Digest, Sha1};
+		let root = tempfile::tempdir().unwrap();
+		let e = engine(root.path().to_owned()).await;
+		let binary = b"#!/bin/sh\necho 'java.version = 21.0.1' >&2\necho 'os.arch = amd64' >&2\n";
+		let manifest_url = "https://piston-meta.mojang.com/test-runtime";
+		let binary_url = "https://piston-data.mojang.com/test-java";
+		let manifest = serde_json::to_vec(&serde_json::json!({"files":{
+			"bin":{"type":"directory"},
+			"bin/java":{"type":"file","executable":true,"downloads":{"raw":{"url":binary_url,"sha1":hex::encode(Sha1::digest(binary)),"size":binary.len()}}},
+			"bin/java-copy":{"type":"link","target":"java"}
+		}})).unwrap();
+		let index = serde_json::json!({platform().unwrap():{"test":[{"version":{"name":"21.0.1"},"manifest":{"url":manifest_url,"sha1":hex::encode(Sha1::digest(&manifest)),"size":manifest.len()}}]}});
+		e.downloads
+			.fixture(RUNTIME_INDEX, serde_json::to_vec(&index).unwrap());
+		e.downloads.fixture(manifest_url, manifest);
+		e.downloads.fixture(binary_url, binary.to_vec());
+		let runtime = e
+			.managed_java(21, &e.begin("java_test", None))
+			.await
+			.unwrap();
+		assert_eq!(runtime.major, 21);
+		let path = Path::new(&runtime.path);
+		assert_eq!(
+			std::fs::read(path.with_file_name("java-copy")).unwrap(),
+			binary
+		);
+		assert!(
+			!std::fs::symlink_metadata(path.with_file_name("java-copy"))
+				.unwrap()
+				.file_type()
+				.is_symlink()
+		);
+		assert_eq!(
+			std::fs::read_dir(root.path().join("java")).unwrap().count(),
+			1
+		);
+		assert_eq!(check_java(path).await.unwrap().major, 21);
+	}
+
 	#[tokio::test]
 	async fn cancelled_preparation_stays_cancelled() {
 		let root = tempfile::tempdir().unwrap();
@@ -819,13 +974,13 @@ mod tests {
 mod deadline_tests {
 	use super::*;
 	#[tokio::test(start_paused = true)]
-	async fn two_minute_deadline_reports_recoverable_requirement() {
+	async fn preparation_deadline_reports_recoverable_requirement() {
 		let instance: Instance = serde_json::from_value(serde_json::json!({"id":"test","name":"Test","game_version":"1.21.1","loader":"vanilla","kind":"custom","status":"created","memory_mb":2048,"directory":"test"})).unwrap();
 		let start = tokio::time::Instant::now();
 		let error = finish_preparation(&instance, 21, std::future::pending())
 			.await
 			.unwrap_err();
-		assert_eq!(start.elapsed(), Duration::from_secs(120));
+		assert_eq!(start.elapsed(), Duration::from_secs(600));
 		let Error::Java(payload) = error else {
 			panic!("not recoverable")
 		};

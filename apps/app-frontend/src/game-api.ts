@@ -185,7 +185,7 @@ export const gameApi = {
 		invoke<JavaRuntime | null>('core_pick_java', { instanceId }),
 	selectJava: (instanceId: string, path: string) =>
 		invoke<JavaRuntime>('core_select_java', { instanceId, path }),
-	javaDownload: (major: number) => invoke<void>('core_java_download', { major }),
+	javaDownload: (major: number) => invoke<JavaRuntime>('core_java_download', { major }),
 	gameLogTail: (instanceId: string) => invoke<string>('core_game_log_tail', { instanceId }),
 	editions: (channel: 'stable' | 'beta') =>
 		invoke<EditionAvailability[]>('core_editions', { channel }),

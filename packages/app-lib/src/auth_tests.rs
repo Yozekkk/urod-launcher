@@ -4,7 +4,7 @@ use base64::{
 	Engine,
 	prelude::{BASE64_STANDARD, BASE64_URL_SAFE_NO_PAD},
 };
-use chrono::{Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use p256::ecdsa::{Signature, VerifyingKey, signature::Verifier};
 use serde_json::{Value, json};
 use sha2::Digest;
@@ -38,6 +38,19 @@ impl Fixture {
 		Self::with_identity(fail, UUID)
 	}
 	fn with_identity(fail: Option<(&str, u16)>, identity: &str) -> Self {
+		Self::with_contract(
+			fail,
+			identity,
+			json!({"items":[{"name":"game_minecraft"}]}),
+			7200,
+		)
+	}
+	fn with_contract(
+		fail: Option<(&str, u16)>,
+		identity: &str,
+		entitlements: Value,
+		minecraft_ttl: u64,
+	) -> Self {
 		let identity = identity.to_owned();
 		let server = Server::http("127.0.0.1:0").expect("fixture server");
 		let base = format!("http://{}", server.server_addr());
@@ -117,8 +130,8 @@ impl Fixture {
 						)
 						.expect("upstream signed request verifies");
 				}
-				let date = Utc::now();
-				let token = json!({"IssueInstant":date,"NotAfter":date+Duration::hours(24),"Token":"synthetic-xbox-token","DisplayClaims":{"xui":[{"uhs":"synthetic-user-hash"}]}});
+				let date = Timestamp::now();
+				let token = json!({"IssueInstant":date,"NotAfter":date+SignedDuration::from_hours(24),"Token":"synthetic-xbox-token","DisplayClaims":{"xui":[{"uhs":"synthetic-user-hash"}]}});
 				let mut status = 200;
 				let mut session = false;
 				let response = match route.as_str() {
@@ -162,9 +175,9 @@ impl Fixture {
 					}
 					"/xsts.auth.xboxlive.com/xsts/authorize" => token,
 					"/api.minecraftservices.com/launcher/login" => {
-						json!({"access_token":"synthetic-minecraft-access"})
+						json!({"access_token":"synthetic-minecraft-access", "expires_in":minecraft_ttl})
 					}
-					"/api.minecraftservices.com/entitlements/license" => json!({}),
+					"/api.minecraftservices.com/entitlements/license" => entitlements.clone(),
 					"/api.minecraftservices.com/minecraft/profile" => {
 						json!({"id":identity,"name":"UrodSynthetic","skins":[],"capes":[]})
 					}
@@ -218,7 +231,13 @@ impl Fixture {
 							.expect("JSON header"),
 					)
 					.with_header(
-						Header::from_bytes("Date", date.to_rfc2822()).expect("date header"),
+						Header::from_bytes(
+							"Date",
+							jiff::fmt::rfc2822::DateTimePrinter::new()
+								.timestamp_to_string(&date)
+								.expect("RFC2822"),
+						)
+						.expect("date header"),
 					);
 				if session {
 					response = response.with_header(
@@ -309,7 +328,7 @@ async fn microsoft_actual_pipeline_persistence_refresh_session_and_remove() {
 					.expect("saved credentials"),
 			)
 			.expect("credentials JSON");
-			saved["expires"] = json!(Utc::now() - Duration::hours(1));
+			saved["expires"] = json!(Timestamp::now() - SignedDuration::from_hours(1));
 			fixture
 				.secrets
 				.lock()
@@ -670,7 +689,7 @@ async fn invalid_profiles_and_failed_refresh_cannot_replace_saved_identity_or_to
 				.expect("saved credentials"),
 		)
 		.expect("stored JSON");
-		credentials["expires"] = json!(Utc::now() - Duration::hours(1));
+		credentials["expires"] = json!(Timestamp::now() - SignedDuration::from_hours(1));
 		secrets.insert(profile.uuid.to_string(), credentials.to_string());
 	}
 	let prior = saved
@@ -721,4 +740,217 @@ async fn native_credential_roundtrip_and_delete_without_real_account_tokens() {
 			.expect("absence after deletion")
 			.is_none()
 	);
+}
+
+#[tokio::test]
+async fn microsoft_refresh_rejects_foreign_profile_before_vault_write() {
+	let saved = Fixture::new(None);
+	let profile = saved.scope(finish(&AuthEngine::new())).await.unwrap();
+	{
+		let mut secrets = saved.secrets.lock().unwrap();
+		let entry = secrets.get_mut(&profile.uuid.to_string()).unwrap();
+		let mut value: Value = serde_json::from_str(entry).unwrap();
+		value["expires"] = json!(Timestamp::now() - SignedDuration::from_hours(1));
+		*entry = value.to_string();
+	}
+	let before = saved.secrets.lock().unwrap().clone();
+	let mut foreign = Fixture::with_identity(None, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+	foreign.secrets = saved.secrets.clone();
+	foreign
+		.scope(async {
+			assert!(AuthEngine::new().refresh(profile.uuid).await.is_err());
+			assert_eq!(*foreign.secrets.lock().unwrap(), before);
+		})
+		.await;
+}
+
+#[tokio::test]
+async fn concurrent_microsoft_sessions_share_one_refresh_transaction() {
+	let fixture = Fixture::new(None);
+	fixture
+		.scope(async {
+			let profile = finish(&AuthEngine::new()).await.unwrap();
+			{
+				let mut secrets = fixture.secrets.lock().unwrap();
+				let entry = secrets.get_mut(&profile.uuid.to_string()).unwrap();
+				let mut data: Value = serde_json::from_str(entry).unwrap();
+				data["expires"] = json!(Timestamp::now() - SignedDuration::from_hours(1));
+				*entry = data.to_string();
+			}
+			fixture.records.lock().unwrap().clear();
+			let first = AuthEngine::new();
+			let second = AuthEngine::new();
+			let (a, b) = tokio::join!(first.session(profile.uuid), second.session(profile.uuid));
+			assert_eq!(a.unwrap().identity.uuid, b.unwrap().identity.uuid);
+			let records = fixture.records.lock().unwrap();
+			assert_eq!(
+				records
+					.iter()
+					.filter(|r| r.route.ends_with("oauth20_token.srf"))
+					.count(),
+				1
+			);
+		})
+		.await;
+}
+
+#[tokio::test]
+async fn valid_microsoft_session_needs_no_network_or_vault_write() {
+	let fixture = Fixture::new(None);
+	fixture
+		.scope(async {
+			let engine = AuthEngine::new();
+			let profile = finish(&engine).await.unwrap();
+			fixture.records.lock().unwrap().clear();
+			let session = vault::TEST_VAULT_DENY_WRITE
+				.scope(true, engine.session(profile.uuid))
+				.await
+				.unwrap();
+			assert_eq!(session.identity.uuid, profile.uuid);
+			assert!(fixture.records.lock().unwrap().is_empty());
+		})
+		.await;
+}
+
+#[tokio::test]
+async fn malformed_vault_values_do_not_leak_through_error_debug() {
+	let fixture = Fixture::new(None);
+	fixture
+		.secrets
+		.lock()
+		.unwrap()
+		.insert("invalid".into(), "\"credential-must-stay-private\"".into());
+	fixture
+		.scope(async {
+			let error = vault::load::<crate::AccountProvider>("invalid")
+				.await
+				.unwrap_err();
+			assert!(!format!("{error:?} {error}").contains("credential-must-stay-private"));
+		})
+		.await;
+}
+
+#[tokio::test]
+async fn microsoft_contract_rejects_absent_license_and_invalid_game_expiry() {
+	for (license, ttl) in [
+		(json!({}), 7200),
+		(json!({"items":[]}), 7200),
+		(json!({"items":[{"name":"unrelated"}]}), 7200),
+		(json!({"items":[{"name":"game_minecraft"}]}), 0),
+	] {
+		let fixture = Fixture::with_contract(None, UUID, license.clone(), ttl);
+		fixture
+			.scope(async {
+				assert!(
+					finish(&AuthEngine::new()).await.is_err(),
+					"license={license}, ttl={ttl}"
+				);
+				assert!(fixture.secrets.lock().unwrap().is_empty());
+			})
+			.await;
+	}
+}
+
+#[tokio::test]
+async fn microsoft_contract_uses_game_expiry_not_oauth_expiry() {
+	let fixture = Fixture::new(None);
+	fixture
+		.scope(async {
+			finish(&AuthEngine::new()).await.unwrap();
+			let saved: Value =
+				serde_json::from_str(fixture.secrets.lock().unwrap().get(UUID).unwrap()).unwrap();
+			let expires: Timestamp = serde_json::from_value(saved["expires"].clone()).unwrap();
+			let remaining = expires.as_second() - Timestamp::now().as_second();
+			assert!(
+				(7190..=7200).contains(&remaining),
+				"game ttl should be 7200, OAuth ttl is 3600: {remaining}"
+			);
+		})
+		.await;
+}
+
+#[tokio::test]
+async fn microsoft_client_change_requires_login_without_network_or_vault_write() {
+	let fixture = Fixture::new(None);
+	fixture
+		.scope(async {
+			finish(&AuthEngine::new()).await.unwrap();
+			let original = fixture.secrets.lock().unwrap().get(UUID).unwrap().clone();
+			let mut data: Value = serde_json::from_str(&original).unwrap();
+			data["client_id"] = json!("another-registration");
+			let changed = data.to_string();
+			fixture
+				.secrets
+				.lock()
+				.unwrap()
+				.insert(UUID.into(), changed.clone());
+			let requests = fixture.routes().len();
+			assert!(
+				AuthEngine::new()
+					.session(Uuid::parse_str(UUID).unwrap())
+					.await
+					.is_err()
+			);
+			assert_eq!(fixture.routes().len(), requests);
+			assert_eq!(fixture.secrets.lock().unwrap().get(UUID), Some(&changed));
+		})
+		.await;
+}
+
+#[tokio::test]
+async fn existing_vault_timestamp_format_remains_readable() {
+	let fixture = Fixture::new(None);
+	fixture
+		.scope(async {
+			finish(&AuthEngine::new()).await.unwrap();
+			let mut data: Value =
+				serde_json::from_str(fixture.secrets.lock().unwrap().get(UUID).unwrap()).unwrap();
+			data.as_object_mut().unwrap().remove("client_id");
+			data["expires"] = json!("2099-01-02T03:04:05.123456789+00:00");
+			fixture
+				.secrets
+				.lock()
+				.unwrap()
+				.insert(UUID.into(), data.to_string());
+			assert!(
+				AuthEngine::new()
+					.session(Uuid::parse_str(UUID).unwrap())
+					.await
+					.is_ok()
+			);
+		})
+		.await;
+}
+
+#[tokio::test]
+async fn revoked_license_during_refresh_keeps_previous_credentials() {
+	let initial = Fixture::new(None);
+	initial
+		.scope(async {
+			finish(&AuthEngine::new()).await.unwrap();
+		})
+		.await;
+	let mut data: Value =
+		serde_json::from_str(initial.secrets.lock().unwrap().get(UUID).unwrap()).unwrap();
+	data["expires"] = json!(Timestamp::now() - SignedDuration::from_hours(1));
+	let previous = data.to_string();
+	let revoked = Fixture::with_contract(None, UUID, json!({"items":[]}), 7200);
+	revoked
+		.secrets
+		.lock()
+		.unwrap()
+		.insert(UUID.into(), previous.clone());
+	revoked
+		.scope(async {
+			assert!(matches!(
+				AuthEngine::new()
+					.session(Uuid::parse_str(UUID).unwrap())
+					.await,
+				Err(crate::Error::Authentication(
+					crate::minecraft_auth::MinecraftAuthenticationError::MissingEntitlement
+				))
+			));
+			assert_eq!(revoked.secrets.lock().unwrap().get(UUID), Some(&previous));
+		})
+		.await;
 }

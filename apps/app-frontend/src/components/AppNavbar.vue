@@ -21,6 +21,7 @@ const emit = defineEmits<{
 const menu = ref<HTMLDialogElement | null>(null)
 const figmaIcons: Record<Page, string> = {
 	library: '/figma/332c7.svg',
+	gallery: '/figma/df15d.svg',
 	accounts: '/figma/03486.svg',
 	skins: '/figma/df15d.svg',
 	content: '/figma/8aecb.png',

@@ -66,10 +66,17 @@ async function retry() {
 }
 async function download() {
 	if (!javaFailure.value) return
+	const failure = javaFailure.value
+	busy.value = true
+	error.value = ''
 	try {
-		await gameApi.javaDownload(javaFailure.value.required)
+		const runtime = await gameApi.javaDownload(failure.required)
+		await gameApi.selectJava(failure.instance_id, runtime.path)
+		selected.value = `Java ${runtime.major} установлена, проверена и сохранена.`
 	} catch (reason) {
 		error.value = displayError(reason)
+	} finally {
+		busy.value = false
 	}
 }
 </script>
@@ -107,8 +114,8 @@ async function download() {
 			<button class="button subtle" @click="close">Отмена</button>
 		</div>
 		<p class="field-help">
-			Загрузка открывает официальный сайт Eclipse Adoptium. Выберите bin/java (Linux) или
-			bin/java.exe (Windows). Версия и архитектура проверяются перед сохранением.
+			Java будет установлена автоматически из доверенного источника. Версия и архитектура
+			проверяются перед сохранением. Ручной выбор остаётся доступен.
 		</p>
 	</dialog>
 </template>

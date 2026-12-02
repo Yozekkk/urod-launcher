@@ -190,8 +190,8 @@ async function loadProject(id: string) {
 		versions.value = nextVersions
 		instances.value = nextInstances
 		installName.value = nextProject.title
-		if (!compatibleTargets.value.some((instance) => instance.id === target.value))
-			target.value = compatibleTargets.value[0]?.id || ''
+		// Keep the instance selected by the user; never silently install into another one.
+		if (!target.value) target.value = compatibleTargets.value[0]?.id || ''
 		selectedVersion.value = availableVersions.value[0]?.id || ''
 	} catch (reason) {
 		if (alive && generation === detailGeneration) error.value = displayError(reason)
@@ -324,7 +324,7 @@ onUnmounted(() => {
 	<section class="page content-page" :class="{ 'figma-instance-gallery': !!target && !detail }">
 		<div class="page-heading">
 			<div>
-				<h1>{{ detail && project ? project.title : 'Галерея' }}</h1>
+				<h1>{{ detail && project ? project.title : 'Каталог' }}</h1>
 				<p v-if="detail" class="page-intro">
 					{{
 						detail
@@ -699,8 +699,12 @@ onUnmounted(() => {
 						maxlength="80"
 						required /></template
 				><template v-else
-					><label for="target-instance">Сборка для установки</label
-					><select id="target-instance" v-model="target" :disabled="busy" required>
+					><label for="target-instance">Сборка для установки</label>
+					<p v-if="targetInstance">
+						{{ targetInstance.name }} · {{ targetInstance.game_version }} ·
+						{{ loaderNames[targetInstance.loader] }}
+					</p>
+					<select v-else id="target-instance" v-model="target" :disabled="busy" required>
 						<option v-if="!compatibleTargets.length" value="">Нет совместимых сборок</option>
 						<option v-for="instance in compatibleTargets" :key="instance.id" :value="instance.id">
 							{{ instance.name }} · {{ instance.game_version }} · {{ loaderNames[instance.loader] }}

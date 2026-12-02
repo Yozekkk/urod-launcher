@@ -75,7 +75,9 @@ watch(
 )
 async function load() {
 	try {
-		items.value = await invoke<SavedSkin[]>('skin_library_list')
+		items.value = await invoke<SavedSkin[]>('skin_library_list', {
+			account: props.activeAccount?.uuid,
+		})
 		if (!selectedId.value) {
 			selectedId.value = items.value[0]?.id || ''
 			editName.value = items.value[0]?.name || ''
@@ -149,7 +151,10 @@ async function run(command: string, args: Record<string, unknown>, success: stri
 	error.value = ''
 	message.value = ''
 	try {
-		items.value = await invoke<SavedSkin[]>(command, args)
+		items.value = await invoke<SavedSkin[]>(command, {
+			...args,
+			account: props.activeAccount?.uuid,
+		})
 		if (command === 'skin_library_apply' || command === 'skin_library_reset') await loadHistory()
 		message.value = success
 		if (account.value && (command === 'skin_library_apply' || command === 'skin_library_reset'))
@@ -378,19 +383,7 @@ function reset() {
 			</div>
 			<div v-if="selected" class="skin-actions">
 				<h2>Применить скин</h2>
-				<label for="skin-account">Аккаунт</label
-				><select id="skin-account" v-model="accountId">
-					<option v-for="item in accounts" :key="item.uuid" :value="item.uuid">
-						{{ item.nickname }} ·
-						{{
-							item.kind === 'microsoft'
-								? 'Microsoft'
-								: item.kind === 'ely_by'
-									? 'Ely.by'
-									: 'Offline'
-						}}
-					</option>
-				</select>
+				<p>{{ account?.nickname }} · Microsoft</p>
 				<p v-if="account?.kind === 'microsoft'">
 					Скин будет загружен в официальный профиль Minecraft. Результат проверяется после отправки.
 				</p>
@@ -403,13 +396,13 @@ function reset() {
 				<p v-else>Добавьте аккаунт, чтобы применить скин.</p>
 				<button
 					class="button primary"
-					:disabled="busy || !selected || !account || account.kind === 'ely_by' || active"
+					:disabled="busy || !selected || !account || account.kind !== 'microsoft' || active"
 					@click="apply"
 				>
 					{{ busy ? 'Проверяем…' : active ? 'Активный скин' : 'Применить' }}</button
 				><button
 					class="button secondary"
-					:disabled="busy || !account || account.kind === 'ely_by'"
+					:disabled="busy || !account || account.kind !== 'microsoft'"
 					@click="reset"
 				>
 					Восстановить стандартный

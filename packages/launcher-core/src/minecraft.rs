@@ -24,7 +24,7 @@ impl Engine {
 			.map(|v| GameVersion {
 				id: v.id,
 				kind: v.type_.as_str().into(),
-				release_time: v.release_time.to_rfc3339(),
+				release_time: v.release_time.to_string(),
 			})
 			.collect())
 	}
@@ -820,7 +820,7 @@ impl Engine {
 		tokio::fs::create_dir_all(&logs).await?;
 		let log_path = logs.join(format!(
 			"launcher-{}.log",
-			chrono::Utc::now().timestamp_millis()
+			jiff::Timestamp::now().as_millisecond()
 		));
 		let jvm = zeroize::Zeroizing::new(jvm);
 		let game = zeroize::Zeroizing::new(game);
@@ -841,19 +841,34 @@ impl Engine {
 		if let Some(stderr) = child.stderr.take() {
 			capture_log(stderr, log_path.clone(), identity.access_token.clone());
 		}
+		let session = match crate::statistics::SessionClock::begin(
+			&self.pool,
+			&identity.uuid,
+			instance_id,
+			&instance.name,
+		)
+		.await
+		{
+			Ok(session) => session,
+			Err(error) => {
+				let _ = child.kill().await;
+				return Err(error);
+			}
+		};
 		self.running.lock().await.insert(
 			instance_id.into(),
 			crate::GameProcess {
 				child,
+				session,
 				native_alias,
 			},
 		);
-		instance.last_played = Some(chrono::Utc::now().timestamp());
+		instance.last_played = Some(jiff::Timestamp::now().as_second());
 		self.save_instance(&instance).await?;
 		Ok(RunningGame {
 			instance_id: instance_id.into(),
 			pid,
-			started_at: chrono::Utc::now().timestamp(),
+			started_at: jiff::Timestamp::now().as_second(),
 			log_path: log_path.to_string_lossy().into(),
 		})
 	}
@@ -967,6 +982,7 @@ impl Engine {
 		if let Some(mut child) = self.running.lock().await.remove(instance_id) {
 			child.child.kill().await?;
 			child.child.wait().await?;
+			child.session.checkpoint(&self.pool, true).await?;
 			Ok(())
 		} else {
 			Err(Error::Invalid("this instance is not running".into()))
@@ -1152,9 +1168,10 @@ fn extract_natives(archive: &Path, directory: &Path, exclude: Option<&[String]>)
 	let mut total = 0u64;
 	for index in 0..zip.len() {
 		let mut file = zip.by_index(index)?;
+		let name = file.name()?.into_owned();
 		if file.is_dir()
-			|| file.name().starts_with("META-INF/")
-			|| exclude.is_some_and(|xs| xs.iter().any(|prefix| file.name().starts_with(prefix)))
+			|| name.starts_with("META-INF/")
+			|| exclude.is_some_and(|xs| xs.iter().any(|prefix| name.starts_with(prefix)))
 		{
 			continue;
 		}
@@ -1165,7 +1182,7 @@ fn extract_natives(archive: &Path, directory: &Path, exclude: Option<&[String]>)
 		if total > 512 * 1024 * 1024 {
 			return Err(Error::Invalid("native archive too large".into()));
 		}
-		let path = crate::files::contained(directory, file.name())?;
+		let path = crate::files::contained(directory, &name)?;
 		if let Some(parent) = path.parent() {
 			std::fs::create_dir_all(parent)?;
 		}
@@ -1460,5 +1477,11 @@ mod tests {
 		assert_eq!(processor_output_hash(&format!("'{hash}'")).unwrap(), hash);
 		assert!(processor_output_hash(&format!("''{hash}''")).is_err());
 		assert!(processor_output_hash("'not-a-hash'").is_err());
+		assert!(processor_output_hash(&"a".repeat(39)).is_err());
+		assert!(processor_output_hash(&"z".repeat(40)).is_err());
 	}
 }
+
+#[cfg(test)]
+#[path = "minecraft_tests.rs"]
+mod stability_tests;

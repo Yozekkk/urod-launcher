@@ -58,6 +58,19 @@ function updateJavaPath(major: number, event: Event) {
 	localChanged.value = true
 	emit('updateJavaPath', major, (event.target as HTMLInputElement).value)
 }
+async function installJava(major: number) {
+	javaBusy.value = true
+	javaMessage.value = `Устанавливаем Java ${major}…`
+	try {
+		const runtime = await gameApi.javaDownload(major)
+		emit('updateJavaPath', major, runtime.path)
+		javaMessage.value = `Java ${major} установлена, проверена и сохранена.`
+	} catch (reason) {
+		javaMessage.value = displayError(reason)
+	} finally {
+		javaBusy.value = false
+	}
+}
 async function detectJava(major: number) {
 	javaBusy.value = true
 	javaMessage.value = ''
@@ -287,9 +300,9 @@ async function chooseJava(major: number) {
 						</div>
 						<div class="figma-java-actions">
 							<button
-								disabled
-								aria-label="Установить рекомендуемую Java — пока недоступно"
-								title="Автоматическая установка Java из настроек пока недоступна"
+								:disabled="busy || javaBusy"
+								:aria-label="`Установить рекомендуемую Java ${major}`"
+								@click="installJava(major)"
 							>
 								<img src="/figma/2c95b.svg" alt="" />Установить рекомендуемую
 							</button>

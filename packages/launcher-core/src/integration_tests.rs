@@ -1103,3 +1103,103 @@ async fn imported_mod_hash_identification_is_verified_compatible_and_graceful_fo
 		b"known"
 	);
 }
+
+#[tokio::test]
+async fn instance_counts_include_disabled_mods_but_not_resource_packs() {
+	let (_directory, engine) = engine().await;
+	let a = engine
+		.create_instance(create("a", Loader::Vanilla))
+		.await
+		.unwrap();
+	let b = engine
+		.create_instance(create("b", Loader::Vanilla))
+		.await
+		.unwrap();
+	for (id, kind, enabled) in [
+		("one", "mod", true),
+		("two", "mod", false),
+		("three", "resourcepack", true),
+	] {
+		engine
+			.save_content(&[InstalledContent {
+				id: id.into(),
+				instance_id: a.id.clone(),
+				project_id: None,
+				version_id: None,
+				name: id.into(),
+				kind: kind.into(),
+				path: id.into(),
+				sha512: String::new(),
+				enabled,
+				managed: false,
+				source_url: None,
+				version_number: None,
+			}])
+			.await
+			.unwrap();
+	}
+	let list = engine.instances().await.unwrap();
+	assert_eq!(list.iter().find(|i| i.id == a.id).unwrap().mod_count, 2);
+	assert_eq!(list.iter().find(|i| i.id == b.id).unwrap().mod_count, 0);
+}
+
+#[tokio::test]
+#[ignore = "Repeatable local comparison of instance listing, no network"]
+async fn benchmark_instance_listing() {
+	let (_directory, engine) = engine().await;
+	for n in 0..100 {
+		let instance = engine
+			.create_instance(create(&format!("bench-{n}"), Loader::Vanilla))
+			.await
+			.unwrap();
+		let contents: Vec<_> = (0..50)
+			.map(|m| InstalledContent {
+				id: format!("{n}-{m}"),
+				instance_id: instance.id.clone(),
+				project_id: None,
+				version_id: None,
+				name: format!("mod-{m}"),
+				kind: "mod".into(),
+				path: format!("mods/{m}.jar"),
+				sha512: String::new(),
+				enabled: true,
+				managed: false,
+				source_url: None,
+				version_number: None,
+			})
+			.collect();
+		engine.save_content(&contents).await.unwrap();
+	}
+	let start = std::time::Instant::now();
+	for _ in 0..20 {
+		let rows: Vec<String> =
+			sqlx::query_scalar("SELECT data FROM launcher_instances ORDER BY id")
+				.fetch_all(&engine.pool)
+				.await
+				.unwrap();
+		for row in rows {
+			let instance: Instance = serde_json::from_str(&row).unwrap();
+			assert_eq!(
+				engine
+					.content(&instance.id)
+					.await
+					.unwrap()
+					.iter()
+					.filter(|c| c.kind == "mod")
+					.count(),
+				50
+			);
+		}
+	}
+	let before = start.elapsed();
+	let start = std::time::Instant::now();
+	for _ in 0..20 {
+		let instances = engine.instances().await.unwrap();
+		assert_eq!(instances.len(), 100);
+		assert!(instances.iter().all(|i| i.mod_count == 50));
+	}
+	eprintln!(
+		"100 instances, 5000 mods, 20 listings: original={before:?}, grouped={:?}",
+		start.elapsed()
+	);
+}

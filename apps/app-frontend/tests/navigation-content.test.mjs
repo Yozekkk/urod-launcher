@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseLauncherRoute, formatCount } from '../src/routes.ts'
+import { parseLauncherRoute, canonicalLauncherHash, formatCount } from '../src/routes.ts'
 import { compatibleVersions, statusLabel } from '../src/game-api.ts'
 
 const instance = { id: 'local', game_version: '1.21.1', loader: 'fabric' }
@@ -11,7 +11,7 @@ const versions = [
 	{ id: 'multiloader', game_versions: ['1.21', '1.21.1'], loaders: ['quilt', 'fabric'] },
 ]
 test('all product routes are closed to legacy and arbitrary pages', () => {
-	for (const page of ['library', 'content', 'accounts', 'skins', 'settings'])
+	for (const page of ['library', 'content', 'accounts', 'gallery', 'settings'])
 		assert.equal(parseLauncherRoute('#/' + page).page, page)
 	for (const path of [
 		'home',
@@ -66,4 +66,14 @@ test('user status distinguishes installation, ready, running and recoverable fai
 	assert.equal(statusLabel('running'), 'Игра запущена')
 	assert.equal(statusLabel('error'), 'Нужна проверка')
 	assert.match(formatCount(1500000), /1,5/)
+})
+
+test('canonical navigation preserves content compatibility filters and search', () => {
+	const hash = '#/content/P7dR8mSH?instance=local&version=26.1.2&loader=fabric&q=Fabric%20API'
+	assert.equal(canonicalLauncherHash(hash), hash)
+	assert.equal(canonicalLauncherHash('#/unknown?instance=local'), '#/library')
+})
+
+test('legacy skins route opens accounts', () => {
+	assert.equal(parseLauncherRoute('#/skins').page, 'accounts')
 })

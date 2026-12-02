@@ -79,6 +79,28 @@ pub struct Store {
 	pub directory: PathBuf,
 }
 impl Store {
+	pub async fn game_directory(&self) -> Result<PathBuf> {
+		let base = if cfg!(windows) {
+			dirs::data_dir()
+		} else {
+			dirs::home_dir()
+		}
+		.ok_or("Не удалось определить каталог Minecraft")?;
+		let root = base.join(".minecraft").join("urodlauncher");
+		for name in ["instances", "libraries", "assets", "java", "cache"] {
+			tokio::fs::create_dir_all(root.join(name))
+				.await
+				.map_err(db_error)?;
+		}
+		// Existing instances keep their original paths. Never move another launcher's files.
+		let legacy = self.directory.join("instances");
+		if let Ok(mut entries) = tokio::fs::read_dir(&legacy).await
+			&& entries.next_entry().await.map_err(db_error)?.is_some()
+		{
+			return Ok(self.directory.clone());
+		}
+		Ok(root)
+	}
 	pub async fn new() -> Result<Self> {
 		#[cfg(debug_assertions)]
 		if let Some(directory) = std::env::var_os("UROD_TEST_DATA_DIR") {
@@ -153,7 +175,7 @@ impl Store {
 			None => Settings::default(),
 		};
 		if settings.game_directory.is_empty() {
-			settings.game_directory = self.directory.join("games").display().to_string();
+			settings.game_directory = self.game_directory().await?.display().to_string();
 		}
 		Ok(Snapshot {
 			accounts,

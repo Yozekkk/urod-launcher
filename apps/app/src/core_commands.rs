@@ -550,7 +550,11 @@ pub async fn core_open_folder(
 	let e = engine(&window, &state).await?;
 	let instance = e.instance(&instance_id).await.map_err(core_error)?;
 	let store = state.store().await?;
-	let path = store.directory.join("instances").join(&instance.id);
+	let path = store
+		.game_directory()
+		.await?
+		.join("instances")
+		.join(&instance.id);
 	if tokio::fs::canonicalize(&path)
 		.await
 		.map_err(|_| "Папка сборки недоступна".to_string())?
@@ -572,7 +576,8 @@ pub async fn core_open_backup_folder(
 ) -> Result<()> {
 	local(&window)?;
 	let store = state.store().await?;
-	let path = store.directory.join("backups");
+	let game_directory = store.game_directory().await?;
+	let path = game_directory.join("backups");
 	match tokio::fs::symlink_metadata(&path).await {
 		Ok(metadata) if !metadata.is_dir() || metadata.file_type().is_symlink() => {
 			return Err("Некорректная папка резервных копий".into());
@@ -585,7 +590,7 @@ pub async fn core_open_backup_folder(
 		}
 		Err(_) => return Err("Папка резервных копий недоступна".into()),
 	}
-	let data_directory = tokio::fs::canonicalize(&store.directory)
+	let data_directory = tokio::fs::canonicalize(&game_directory)
 		.await
 		.map_err(|_| "Каталог приложения недоступен".to_string())?;
 	let backup_directory = tokio::fs::canonicalize(&path)
@@ -911,27 +916,34 @@ pub async fn core_select_java(
 		.map_err(core_error)
 }
 #[tauri::command]
+
 pub async fn core_java_download(
 	window: tauri::WebviewWindow,
-	app: tauri::AppHandle,
+	state: tauri::State<'_, AppState>,
 	major: u32,
-) -> Result<()> {
-	local(&window)?;
-	if !(8..=99).contains(&major) {
-		return Err("Некорректная версия Java".into());
-	}
-	let os = if cfg!(windows) { "windows" } else { "linux" };
-	let arch = if cfg!(target_arch = "aarch64") {
-		"aarch64"
-	} else {
-		"x64"
-	};
-	app.opener()
-		.open_url(
-			format!(
-				"https://adoptium.net/temurin/releases/?version={major}&os={os}&arch={arch}&package=jdk"
-			),
-			None::<&str>,
-		)
-		.map_err(|_| "Не удалось открыть страницу Java".into())
+) -> Result<urod_launcher_core::JavaRuntime> {
+	let runtime = engine(&window, &state)
+		.await?
+		.install_java(major)
+		.await
+		.map_err(core_error)?;
+	let store = state.store().await?;
+	let mut settings = store.snapshot().await?.settings;
+	settings.java_paths.insert(major, runtime.path.clone());
+	store.settings(settings).await?;
+	Ok(runtime)
+}
+
+#[tauri::command]
+pub async fn account_statistics(
+	window: tauri::WebviewWindow,
+	state: tauri::State<'_, AppState>,
+	account: String,
+) -> Result<urod_launcher_core::AccountStatistics> {
+	let engine = engine(&window, &state).await?;
+	state.store().await?.account(&account).await?;
+	engine
+		.account_statistics(&account)
+		.await
+		.map_err(core_error)
 }
