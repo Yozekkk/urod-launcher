@@ -1,0 +1,91 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Urod: prepare debug",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/dev/nix-run.sh",
+      "args": [
+        "bash",
+        "scripts/dev/prepare.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$rustc"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Urod: check",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/dev/nix-run.sh",
+      "args": [
+        "cargo",
+        "check",
+        "--locked",
+        "--workspace",
+        "--all-targets",
+        "--no-default-features"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "Urod: frontend dev",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/dev/nix-run.sh",
+      "args": [
+        "pnpm",
+        "--dir",
+        "apps/app-frontend",
+        "dev"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Urod: release",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/dev/nix-run.sh",
+      "args": [
+        "bash",
+        "scripts/dev/release.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "Urod: tests",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/dev/nix-run.sh",
+      "args": [
+        "cargo",
+        "test",
+        "--locked",
+        "--workspace",
+        "--no-default-features"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$rustc"
+      ]
+    }
+  ]
+}

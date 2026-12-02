@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "UrodLauncher (Nix, F5)",
+      "type": "lldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/target/debug/urod-launcher",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.vscode/generated/debug.env",
+      "env": {
+        "XDG_DATA_HOME": "${workspaceFolder}/.qa-runtime/data",
+        "XDG_CONFIG_HOME": "${workspaceFolder}/.qa-runtime/config",
+        "XDG_CACHE_HOME": "${workspaceFolder}/.qa-runtime/cache"
+      },
+      "preLaunchTask": "Urod: prepare debug",
+      "args": []
+    }
+  ]
+}

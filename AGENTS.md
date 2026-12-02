@@ -5,8 +5,14 @@ preserved license notices are in NOTICE.md, COPYING.md and docs/UPSTREAM-AUDIT.m
 
 ## Architecture
 
+The backend module map, ownership decisions, verification commands and known
+limitations are in `docs/backend/ARCHITECTURE.md` and `docs/backend/REPORT.md`.
+Account, settings and skin IPC adapters live in their respective `*_commands.rs`
+modules. Microsoft session/vault coordination lives in `packages/app-lib/src/session.rs`;
+instance CRUD lives in `packages/launcher-core/src/instances.rs`.
+
 - apps/app: Tauri v2 native shell, isolated local storage, skins and IPC.
-- apps/app-frontend: Vue 3 desktop interface: Library, Content, Accounts, Skins and Settings.
+- apps/app-frontend: Vue 3 desktop interface: Library, Content, Gallery, Accounts (including licensed Microsoft skins) and Settings.
 - packages/app-lib: extracted upstream Microsoft/Minecraft authentication and Ely.by providers.
 - packages/launcher-core: upstream-backed game/content installation, managed editions and transactions.
 - packages/app-lib/src/upstream: inactive source comparison; never compile it.
@@ -49,3 +55,5 @@ PNG and ICO variants are rasterizations. The former geometric U logo and its
 README SVG banners were removed from the current tree. README graphics use the
 Figma mark and palette, bundled Geologica and real native screenshots. See
 `docs/GRAPHICS_AUDIT.md` before adding graphical material.
+
+For continuation, read `PROGRESS.md` first, then `docs/backend/STAGE2.md`. Reuse saved evidence; run Cargo checks sequentially and only repeat affected tests. Record unfinished work and exact verification outcomes in PROGRESS.md.

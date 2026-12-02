@@ -1,0 +1,5 @@
+# Match `pnpm app:dev`: assets are served by Vite in development.
+# Release/custom-protocol remains checked separately with real compiled assets.
+[cargo]
+noDefaultFeatures = true
+allTargets = true

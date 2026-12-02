@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "rust-lang.rust-analyzer",
+    "Vue.volar",
+    "vadimcn.vscode-lldb",
+    "openai.chatgpt"
+  ]
+}

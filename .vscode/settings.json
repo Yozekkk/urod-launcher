@@ -1,0 +1,33 @@
+{
+  "rust-analyzer.server.path": "${workspaceFolder}/scripts/dev/rust-analyzer.sh",
+  "rust-analyzer.cargo.noDefaultFeatures": true,
+  "rust-analyzer.check.command": "clippy",
+  "rust-analyzer.check.extraArgs": [
+    "--no-deps"
+  ],
+  "rust-analyzer.linkedProjects": [
+    "Cargo.toml"
+  ],
+  "typescript.tsdk": "apps/app-frontend/node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "terminal.integrated.profiles.linux": {
+    "Urod Nix": {
+      "path": "${workspaceFolder}/scripts/dev/nix-run.sh",
+      "args": [
+        "bash",
+        "--noprofile",
+        "--norc"
+      ]
+    }
+  },
+  "terminal.integrated.defaultProfile.linux": "Urod Nix",
+  "files.watcherExclude": {
+    "**/target/**": true,
+    "**/node_modules/**": true
+  },
+  "search.exclude": {
+    "target": true,
+    "vendor": true
+  },
+  "lldb.showDisassembly": "never"
+}
