@@ -18,6 +18,8 @@ const requestedBundles = bundleFlag === -1 ? null : new Set((process.argv[bundle
 for (const [folder, extension, filename] of [
 	['nsis', '.exe', `UrodLauncher-Setup-${version}.exe`],
 	['deb', '.deb', `UrodLauncher-${version}-amd64.deb`],
+	['rpm', '.rpm', `UrodLauncher-${version}-x86_64.rpm`],
+	['appimage', '.AppImage', `UrodLauncher-${version}-x86_64.AppImage`],
 ]) {
 	if (requestedBundles && !requestedBundles.has(folder)) continue
 	const directory = path.join(repository, 'target', 'release', 'bundle', folder)
@@ -26,7 +28,7 @@ for (const [folder, extension, filename] of [
 		continue
 	}
 	// Tauri uses "Name_version_arch"; old bundles must never overwrite this build.
-	const artifacts = fs.readdirSync(directory).filter(name => name.endsWith(extension) && name.includes(`_${version}_`))
+	const artifacts = fs.readdirSync(directory).filter(name => name.endsWith(extension) && (name.includes(`_${version}_`) || name.includes(`-${version}-`)))
 	if (artifacts.length !== 1) {
 		if (requestedBundles || artifacts.length > 1) throw new Error(`Expected one ${version} ${folder} bundle, found ${artifacts.length}`)
 		continue

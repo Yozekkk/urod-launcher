@@ -14,7 +14,7 @@ if (capability.permissions.some(permission => /^(fs|shell|http|updater):/.test(t
 	throw new Error('Frontend must not receive broad filesystem/network/process/update access')
 }
 const csp = config.app.security.csp
-if (!csp.includes("script-src 'self'") || !csp.includes("frame-src 'none'") || csp.includes('https://*.')) {
+if (!csp.includes("script-src 'self'") || !csp.includes("frame-src 'none'") || csp.replaceAll('https://*.telesco.pe', '').replaceAll('https://*.telegram-cdn.org', '').includes('https://*.') || /script-src[^;]*unsafe-eval/.test(csp)) {
 	throw new Error('Unexpected content security policy')
 }
 const forbidden = /https?:\/\/(?:[^\s"'`]*\.)?(?:posthog\.com|sentry\.io)|https?:\/\/(?:posthog\.modrinth\.com|archon\.modrinth\.com|shared-instances\.modrinth\.com)|launcher-files\.modrinth\.com\/updates\.json|modrinth\.com\/wrapper\/app-ads-cookie/

@@ -3,6 +3,7 @@ name: Desktop checks
 on:
   push:
     branches: [main]
+    paths-ignore: ['README.md', 'README.en.md', 'docs/**', '.github/**', 'packaging/**', 'scripts/**', 'apps/app/package.json', 'flake.nix', 'flake.lock']
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -11,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,7 +33,7 @@ jobs:
       - name: Install Linux desktop libraries
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+          sudo apt-get install --no-install-recommends -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 rpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit --prod
       - run: pnpm prepr:frontend:app
@@ -73,7 +74,7 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "NSIS installation failed: $($process.ExitCode)" }
           $app = Get-ChildItem $env:LOCALAPPDATA -Filter UrodLauncher.exe -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $app) { throw 'Installed UrodLauncher.exe was not found' }
-          if ($app.VersionInfo.ProductVersion -notmatch '^1\.0\.0(?:\.|$)') {
+          if ($app.VersionInfo.ProductVersion -notmatch ('^' + [regex]::Escape($expected) + '(?:\.|$)')) {
             throw "Installed binary has unexpected version: $($app.VersionInfo.ProductVersion)"
           }
           Write-Host "Installed $($app.FullName), version $($app.VersionInfo.ProductVersion)"
@@ -98,9 +99,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+          sudo apt-get install --no-install-recommends -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 rpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm app:build --bundles deb --config tauri.ci.conf.json
+      - run: pnpm app:build --bundles deb,rpm,appimage --config tauri.ci.conf.json
       - name: Install and inspect Debian package
         run: |
           version=$(node -p "require('./package.json').version")
@@ -112,10 +113,24 @@ jobs:
           package=$(dpkg-deb --field "$deb" Package)
           dpkg -L "$package" | grep '/usr/bin/'
           dpkg -L "$package" | grep '/usr/share/applications/'
+      - name: Validate Fedora install and AppImage extraction
+        run: |
+          rpm=$(find target/release/bundle/rpm -name 'UrodLauncher-*.rpm' -print -quit)
+          test -n "$rpm"
+          rpm -qip "$rpm"
+          docker run --rm -v "$PWD/target/release/bundle/rpm:/packages:ro" fedora:latest sh -ec 'dnf install -y /packages/*.rpm; test -n "$(find /usr/share/applications -iname "*urod*.desktop" -print -quit)"'
+          appimage=$(find target/release/bundle/appimage -name 'UrodLauncher-*.AppImage' -print -quit)
+          chmod +x "$appimage"
+          "$appimage" --appimage-extract >/dev/null
+          test -x squashfs-root/AppRun
+          test -n "$(find squashfs-root -name '*.desktop' -print -quit)"
       - uses: actions/upload-artifact@v4
         with:
           name: debian-package
-          path: target/release/bundle/deb/UrodLauncher-*-amd64.deb
+          path: |
+            target/release/bundle/deb/UrodLauncher-*-amd64.deb
+            target/release/bundle/rpm/UrodLauncher-*.rpm
+            target/release/bundle/appimage/UrodLauncher-*.AppImage
           if-no-files-found: error
 
   arch:
