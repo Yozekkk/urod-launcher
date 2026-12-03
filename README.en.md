@@ -4,9 +4,11 @@
 
 <p align="center"><a href="README.md">Русский</a> · <a href="docs/FIGMA_IMPLEMENTATION_MAP.md">Figma implementation</a> · <a href="docs/TEST-REPORT.md">Test results</a></p>
 
-UrodLauncher **1.0.0 Stable** is the official release. See [tested scope and remaining limitations](docs/STABLE_1.0.0_AUDIT.md).
+UrodLauncher **2.0.0 Pre-Release** is the current development version in `main`. [Verification and limitations](docs/backend/PRE-RELEASE-2.md). The unchanged 1.0.0 Stable source is preserved in [release-1.0.0](https://github.com/Yozekkk/urod-launcher/tree/release-1.0.0).
 
-## Download 1.0.0 Stable
+## Download
+
+**2.0.0 installers are being built and are not published yet.** The unchanged graphical buttons below explicitly download **1.0.0 Stable**; their images retain the original version label.
 
 <p align="center">
   <a href="https://github.com/Yozekkk/urod-launcher/releases/download/v1.0.0/UrodLauncher-Setup-1.0.0.exe"><img src=".github/readme/download-windows.png" alt="Windows EXE" width="290"></a>
@@ -22,7 +24,7 @@ Every launch opens the Library. Create a pack, choose Vanilla, Fabric, Forge, Ne
 
 <p align="center"><img src="docs/screenshots/readme/library.png" alt="Real UrodLauncher Library window with two isolated test packs" width="1000"></p>
 
-<sub>Captured from the running Tauri app at 1280×720 with isolated test data. Blank cover slots belong to packs without custom icons.</sub>
+<sub>Historical screenshots from the previous interface version are retained unchanged. Captured from the running Tauri app at 1280×720 with isolated test data. Blank cover slots belong to packs without custom icons.</sub>
 
 ## Features
 
@@ -32,6 +34,13 @@ Every launch opens the Library. Create a pack, choose Vanilla, Fabric, Forge, Ne
 | Browse Modrinth mods, shaders, resource packs and modpacks. Compatibility filters use the Minecraft version and loader. | Microsoft, Ely.by and Offline profiles can be stored and switched. Live sign-in is not claimed as tested without authorized credentials. |
 
 A selected pack has installed-content controls, a game log, Java and memory settings. The engine verifies download hashes and supports cancellation and recovery where implemented.
+
+
+Each account has local playtime statistics: observed game-process duration, launch count, last session and per-pack totals. Downloads and launcher idle time are excluded; persistence uses idempotent checkpoints and never invents historical playtime.
+
+The Gallery combines real game screenshots from all packs, with thumbnails, full-size view, file/folder opening and newest/oldest sorting. The separate Modrinth catalog remains available; installed content is managed within its target pack, respecting its game version, loader and dependencies.
+
+The news panel displays actual YrodNews Telegram posts, newest first, with images, dates, expandable text, direct links and forced refresh. A five-minute cache retains the last feed offline; Telegram HTML changes may require parser updates.
 
 ## Skins
 
@@ -44,7 +53,7 @@ Import a 64×64 or 64×32 PNG up to 1 MB, choose Classic/Steve or Slim/Alex, rot
 <p align="center"><img src="docs/screenshots/figma-rc/skin-history-860.png" alt="A test account's skin history after restarts" width="700"></p>
 </details>
 
-Offline skins are applied locally in the launcher. For Microsoft accounts, the native process uploads the PNG to Minecraft Services and checks the profile response; a real licensed-account upload has not yet been verified. Ely.by skin upload is unavailable in the app.
+Skin management now lives inside the selected account in Accounts. Only Microsoft accounts with a backend-verified Minecraft entitlement may manage skins. Offline and Ely.by profiles have no skin-management access. The existing library and 3D preview are retained; real licensed-account upload and Microsoft/Ely.by sign-in remain unverified without an authorized account.
 
 ## Settings and customization
 
@@ -52,19 +61,26 @@ Offline skins are applied locally in the launcher. For Microsoft accounts, the n
 | --- | --- |
 | <img src="docs/screenshots/readme/settings.png" alt="UrodLauncher global settings based on Figma" width="520"> | <img src="docs/screenshots/readme/customization.png" alt="Customization editor in the running UrodLauncher app" width="520"> |
 
-Global settings cover Java detection, memory and window dimensions, resource management and concurrent downloads. Packs can override Java and window dimensions. The additional editor exposes 37 customization controls; three old Home-only values remain readable for compatibility with saved data. Values survive application restarts. Unsupported synchronization, launch commands and other controls are visibly disabled.
+Java is downloaded automatically for the required Minecraft version, verified, unpacked and probed before use; manual selection remains available. NixOS uses its local Nix runtime provider and compatibility wrapper where necessary. Global settings cover Java detection, memory and window dimensions, resource management and concurrent downloads. Packs can override Java and window dimensions. The additional editor exposes 37 customization controls; three old Home-only values remain readable for compatibility with saved data. Values survive application restarts. Unsupported synchronization, launch commands and other controls are visibly disabled.
 
 ## Installation
 
-Download the installer directly using the button above. Official release files:
+2.0.0 package publication is in progress. Do not treat the archived 1.0.0 downloads above as 2.0.0. Planned formats and commands (run only after the actual files are published):
 
-| Platform | File | Install |
+| Platform | File / format | Install |
 | --- | --- | --- |
-| Windows 10/11 x64 | <code>UrodLauncher-Setup-1.0.0.exe</code> | Run the NSIS installer. Silent installation is checked on a Windows runner; GUI runtime remains untested. |
-| Debian / Ubuntu / Linux Mint x64 | <code>UrodLauncher-1.0.0-amd64.deb</code> | <code>sudo apt install ./UrodLauncher-1.0.0-amd64.deb</code> |
-| Arch / EndeavourOS / Manjaro x64 | <code>UrodLauncher-1.0.0-x86_64.pkg.tar.zst</code> | <code>sudo pacman -U ./UrodLauncher-1.0.0-x86_64.pkg.tar.zst</code> |
+| Windows 10/11 x64 | `UrodLauncher-Setup-2.0.0.exe` | Run the NSIS installer; unsigned Authenticode. |
+| Debian / Ubuntu / Linux Mint x64 | `UrodLauncher-2.0.0-amd64.deb` | `sudo apt install ./UrodLauncher-2.0.0-amd64.deb` |
+| Fedora x64 | `UrodLauncher-2.0.0-x86_64.rpm` | `sudo dnf install ./UrodLauncher-2.0.0-x86_64.rpm` |
+| Arch / EndeavourOS / Manjaro x64 | `UrodLauncher-2.0.0-x86_64.pkg.tar.zst` | `sudo pacman -U ./UrodLauncher-2.0.0-x86_64.pkg.tar.zst` |
+| NixOS x64 | Nix package / flake | Packaging verification in progress; existing local client has passed a real GUI and game launch. |
+| Compatible Linux x64 | `UrodLauncher-2.0.0-x86_64.AppImage` | `chmod +x UrodLauncher-2.0.0-x86_64.AppImage` then `./UrodLauncher-2.0.0-x86_64.AppImage` |
 
-Source builds require Node.js, pnpm, Rust and Tauri's system libraries. Linux needs WebKitGTK 4.1. See [DEVELOPMENT.md](docs/DEVELOPMENT.md) and [RELEASE.md](docs/RELEASE.md). Automatic UrodLauncher updates remain safely disabled until the project has its own signing key and endpoint.
+Backend responsibilities are split between the Tauri IPC adapters, `app-lib` authentication/session lifecycle and `launcher-core` game/content/process engine. Native credentials stay in the OS vault. See [architecture](docs/backend/ARCHITECTURE.md).
+
+Source development uses Rust, Node.js 22, pnpm and WebKitGTK 4.1 on Linux. Run `pnpm install --frozen-lockfile`, `pnpm app:dev` or `pnpm app:build --bundles deb,rpm,appimage`. The prepared NixOS workspace includes `.vscode/` tasks and CodeLLDB F5 through `scripts/dev/`; these development wrappers require the local sibling `Skills and Readme/tools` environment, which is not distributed in Git. See [DEVELOPMENT.md](docs/DEVELOPMENT.md) and [RELEASE.md](docs/RELEASE.md).
+
+Saved 2.0.0 verification: 21 frontend tests, 64 core tests and 41 desktop tests passed; 7 opt-in tests ignored. Clippy, formatting and release build passed. Native launcher/Minecraft/Fabric, screenshots, news and persistence were tested on NixOS. Microsoft/Ely.by live sign-in and Windows/macOS GUI are not claimed tested. The known GTK advisory and Vite chunk-size warning remain documented; automatic launcher updates stay disabled.
 
 ## FAQ
 
@@ -80,7 +96,7 @@ Source builds require Node.js, pnpm, Rust and Tauri's system libraries. Linux ne
 
 <details>
 <summary>Do accounts, skins and settings survive restarts?</summary>
-<p>Yes. An isolated native test completed 20 launches with 10 Offline accounts, 15 skins, separate history and 40 saved customization values. Microsoft and Ely.by live scenarios remain open. See the <a href="docs/TEST-REPORT.md">test report</a>.</p>
+<p>In the previous version, an isolated native test completed 20 launches with 10 Offline accounts, 15 skins, separate history and 40 saved customization values. Microsoft and Ely.by live scenarios remain open. See the <a href="docs/TEST-REPORT.md">test report</a>.</p>
 </details>
 
 ## Documentation and license
