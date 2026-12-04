@@ -8,7 +8,9 @@ UrodLauncher **2.0.0 Pre-Release** — актуальная версия в `mai
 
 ## Скачать
 
-**Установщики 2.0.0 проходят сборку и ещё не опубликованы.** Сохранённые графические кнопки ниже скачивают именно **1.0.0 Stable**: на оригинальных изображениях указан этот номер версии.
+**[UrodLauncher 2.0.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release) опубликован.** [Windows EXE](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-Setup-2.0.0.exe) · [DEB](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-amd64.deb) · [Fedora RPM](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.rpm) · [Arch PKG](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.pkg.tar.zst) · [NixOS](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-nixos.tar.gz) · [AppImage](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.AppImage) · [SHA-256](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/SHA256SUMS.txt).
+
+ Сохранённые графические кнопки ниже скачивают именно **1.0.0 Stable**: на оригинальных изображениях указан этот номер версии.
 
 <p align="center">
   <a href="https://github.com/Yozekkk/urod-launcher/releases/download/v1.0.0/UrodLauncher-Setup-1.0.0.exe"><img src=".github/readme/download-windows.png" alt="Windows — EXE" width="290"></a>
@@ -65,16 +67,26 @@ Java автоматически подбирается для версии Minec
 
 ## Установка
 
-Публикация пакетов 2.0.0 выполняется. Архивные загрузки 1.0.0 выше не являются версией 2.0.0. Планируемые форматы и команды (использовать после фактической публикации файлов):
+Скачайте опубликованные файлы 2.0.0 по ссылкам ниже и сверьте SHA256SUMS.txt. Сохранённые выше графические кнопки с номером 1.0.0 остаются архивными загрузками.
 
 | Платформа | Файл / формат | Команда |
 | --- | --- | --- |
-| Windows 10/11 x64 | `UrodLauncher-Setup-2.0.0.exe` | Запустите NSIS-установщик; Authenticode-подпись отсутствует. |
-| Debian / Ubuntu / Linux Mint x64 | `UrodLauncher-2.0.0-amd64.deb` | `sudo apt install ./UrodLauncher-2.0.0-amd64.deb` |
-| Fedora x64 | `UrodLauncher-2.0.0-x86_64.rpm` | `sudo dnf install ./UrodLauncher-2.0.0-x86_64.rpm` |
-| Arch / EndeavourOS / Manjaro x64 | `UrodLauncher-2.0.0-x86_64.pkg.tar.zst` | `sudo pacman -U ./UrodLauncher-2.0.0-x86_64.pkg.tar.zst` |
-| NixOS x64 | Nix-пакет / flake | Проверка упаковки выполняется; существующий локальный клиент прошёл реальный запуск GUI и игры. |
-| Совместимые Linux x64 | `UrodLauncher-2.0.0-x86_64.AppImage` | `chmod +x UrodLauncher-2.0.0-x86_64.AppImage`, затем `./UrodLauncher-2.0.0-x86_64.AppImage` |
+| Windows 10/11 x64 | [`UrodLauncher-Setup-2.0.0.exe`](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-Setup-2.0.0.exe) | Запустите NSIS-установщик; Authenticode-подпись отсутствует. |
+| Debian / Ubuntu / Linux Mint x64 | [`UrodLauncher-2.0.0-amd64.deb`](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-amd64.deb) | `sudo apt install ./UrodLauncher-2.0.0-amd64.deb` |
+| Fedora x64 | [`UrodLauncher-2.0.0-x86_64.rpm`](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.rpm) | `sudo dnf install ./UrodLauncher-2.0.0-x86_64.rpm` |
+| Arch / EndeavourOS / Manjaro x64 | [`UrodLauncher-2.0.0-x86_64.pkg.tar.zst`](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.pkg.tar.zst) | `sudo pacman -U ./UrodLauncher-2.0.0-x86_64.pkg.tar.zst` |
+| NixOS x64 | [Nix / flake](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-nixos.tar.gz) | `nix --extra-experimental-features "nix-command flakes" profile install github:Yozekkk/urod-launcher/main` |
+| Совместимые Linux x64 | [`UrodLauncher-2.0.0-x86_64.AppImage`](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.AppImage) | `chmod +x UrodLauncher-2.0.0-x86_64.AppImage`, затем `./UrodLauncher-2.0.0-x86_64.AppImage` |
+
+
+<p align="center">
+  <a href="https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.rpm"><img src=".github/readme/download-fedora.png" alt="Fedora RPM — 2.0.0 Pre-Release" width="290"></a>
+  <a href="https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-nixos.tar.gz"><img src=".github/readme/download-nixos.png" alt="NixOS — 2.0.0 Pre-Release" width="290"></a>
+</p>
+
+NixOS: запуск без установки — `nix --extra-experimental-features "nix-command flakes" run github:Yozekkk/urod-launcher/main`; после установки в профиль — `urod-launcher` или меню приложений. Можно распаковать Nix-архив, перейти в его каталог и заменить GitHub-ссылку на `.`. Flake закрепляет nixpkgs и SHA-256 реально опубликованного DEB, исправляет ELF-пути и подключает GTK/WebKit. Это упаковка проверенного release-бинарника, а не повторная компиляция Rust. Глобальную конфигурацию NixOS менять не требуется.
+
+Проверки пакетов: тихая установка NSIS на Windows; установка DEB в Ubuntu 22.04; RPM в Fedora; Pacman в Arch; извлечение AppImage, проверка AppRun и desktop-файла. Nix-пакет собран и реально запущен с GUI и инициализацией backend на NixOS. Полное интерактивное тестирование GUI/игры на других дистрибутивах и Windows **не заявляется**. Требуется графическая среда с поддержкой WebKitGTK 4.1; остальные версии дистрибутивов отдельно не проверялись. См. [отчёт о публикации](docs/RELEASE_2.0.0_VERIFICATION.md).
 
 Backend разделён на Tauri IPC-адаптеры, авторизацию/сессии `app-lib` и движок игры/контента/процессов `launcher-core`. Credentials хранятся в системном vault. Подробнее: [архитектура](docs/backend/ARCHITECTURE.md).
 

@@ -8,7 +8,9 @@ UrodLauncher **2.0.0 Pre-Release** is the current development version in `main`.
 
 ## Download
 
-**2.0.0 installers are being built and are not published yet.** The unchanged graphical buttons below explicitly download **1.0.0 Stable**; their images retain the original version label.
+**[UrodLauncher 2.0.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release) is published.** [Windows EXE](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-Setup-2.0.0.exe) · [DEB](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-amd64.deb) · [Fedora RPM](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.rpm) · [Arch PKG](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.pkg.tar.zst) · [NixOS](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-nixos.tar.gz) · [AppImage](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.AppImage) · [SHA-256](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/SHA256SUMS.txt).
+
+ The unchanged graphical buttons below explicitly download **1.0.0 Stable**; their images retain the original version label.
 
 <p align="center">
   <a href="https://github.com/Yozekkk/urod-launcher/releases/download/v1.0.0/UrodLauncher-Setup-1.0.0.exe"><img src=".github/readme/download-windows.png" alt="Windows EXE" width="290"></a>
@@ -65,16 +67,26 @@ Java is downloaded automatically for the required Minecraft version, verified, u
 
 ## Installation
 
-2.0.0 package publication is in progress. Do not treat the archived 1.0.0 downloads above as 2.0.0. Planned formats and commands (run only after the actual files are published):
+Download the published 2.0.0 files below and verify SHA256SUMS.txt. The retained graphical buttons labelled 1.0.0 above remain archival downloads.
 
 | Platform | File / format | Install |
 | --- | --- | --- |
-| Windows 10/11 x64 | `UrodLauncher-Setup-2.0.0.exe` | Run the NSIS installer; unsigned Authenticode. |
-| Debian / Ubuntu / Linux Mint x64 | `UrodLauncher-2.0.0-amd64.deb` | `sudo apt install ./UrodLauncher-2.0.0-amd64.deb` |
-| Fedora x64 | `UrodLauncher-2.0.0-x86_64.rpm` | `sudo dnf install ./UrodLauncher-2.0.0-x86_64.rpm` |
-| Arch / EndeavourOS / Manjaro x64 | `UrodLauncher-2.0.0-x86_64.pkg.tar.zst` | `sudo pacman -U ./UrodLauncher-2.0.0-x86_64.pkg.tar.zst` |
-| NixOS x64 | Nix package / flake | Packaging verification in progress; existing local client has passed a real GUI and game launch. |
-| Compatible Linux x64 | `UrodLauncher-2.0.0-x86_64.AppImage` | `chmod +x UrodLauncher-2.0.0-x86_64.AppImage` then `./UrodLauncher-2.0.0-x86_64.AppImage` |
+| Windows 10/11 x64 | [`UrodLauncher-Setup-2.0.0.exe`](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-Setup-2.0.0.exe) | Run the NSIS installer; unsigned Authenticode. |
+| Debian / Ubuntu / Linux Mint x64 | [`UrodLauncher-2.0.0-amd64.deb`](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-amd64.deb) | `sudo apt install ./UrodLauncher-2.0.0-amd64.deb` |
+| Fedora x64 | [`UrodLauncher-2.0.0-x86_64.rpm`](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.rpm) | `sudo dnf install ./UrodLauncher-2.0.0-x86_64.rpm` |
+| Arch / EndeavourOS / Manjaro x64 | [`UrodLauncher-2.0.0-x86_64.pkg.tar.zst`](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.pkg.tar.zst) | `sudo pacman -U ./UrodLauncher-2.0.0-x86_64.pkg.tar.zst` |
+| NixOS x64 | [Nix / flake](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-nixos.tar.gz) | `nix --extra-experimental-features "nix-command flakes" profile install github:Yozekkk/urod-launcher/main` |
+| Compatible Linux x64 | [`UrodLauncher-2.0.0-x86_64.AppImage`](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.AppImage) | `chmod +x UrodLauncher-2.0.0-x86_64.AppImage` then `./UrodLauncher-2.0.0-x86_64.AppImage` |
+
+
+<p align="center">
+  <a href="https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.rpm"><img src=".github/readme/download-fedora.png" alt="Fedora RPM — 2.0.0 Pre-Release" width="290"></a>
+  <a href="https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-nixos.tar.gz"><img src=".github/readme/download-nixos.png" alt="NixOS — 2.0.0 Pre-Release" width="290"></a>
+</p>
+
+NixOS: launch without installation with `nix --extra-experimental-features "nix-command flakes" run github:Yozekkk/urod-launcher/main`; after profile installation, run `urod-launcher` or use the application menu. Alternatively extract the Nix archive, enter its directory and replace the GitHub reference with `.`. The flake pins nixpkgs and the SHA-256 of the actual released DEB, patches its ELF paths and wraps GTK/WebKit dependencies. It repackages the verified release binary; it does not rebuild the Rust source. No global NixOS configuration changes are required.
+
+Package checks: Windows silent NSIS installation; DEB installation on Ubuntu 22.04; RPM installation in Fedora; Pacman installation in Arch; AppImage extraction/AppRun and desktop-entry checks. The Nix package was built and its actual GUI/backend initialization verified on NixOS. Full interactive GUI/game testing on the other distributions/Windows is **not** claimed. Use a graphical desktop with WebKitGTK 4.1 support; other distribution versions were not individually tested. See [publication report](docs/RELEASE_2.0.0_VERIFICATION.md).
 
 Backend responsibilities are split between the Tauri IPC adapters, `app-lib` authentication/session lifecycle and `launcher-core` game/content/process engine. Native credentials stay in the OS vault. See [architecture](docs/backend/ARCHITECTURE.md).
 
