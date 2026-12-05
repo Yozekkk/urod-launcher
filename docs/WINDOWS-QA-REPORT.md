@@ -32,6 +32,8 @@ The original tagged NSIS asset was downloaded to a temporary directory, checked 
 
 Native physical mouse and keyboard interaction covered Library, Content, Gallery, Accounts, Settings, creation, renaming and deletion of a test instance, Modrinth search text entry, compatibility dialog, maximization, minimization, taskbar restoration and four restart cycles. Only the test instance was deleted; the pre-existing account and instance remain. The Gallery empty state and content compatibility warning rendered correctly. The `sodium` search results matched a direct request to Modrinth with the same query and `newest` index; seemingly unrelated titles are returned by Modrinth itself. The installed app detected Temurin 21, saved its path through settings IPC, and displayed the same path after restart; the `settings` SQLite row was checked for the Java 21 path only.
 
+A separate disposable `Windows QA Fabric 1211` instance was created through the installed native GUI with Minecraft 1.21.1 and Fabric 0.20.1. The GUI downloaded and installed the game (progress reached 788.2 MB and the button changed to Play). From that instance's `Добавить файлы` route, the compatible Sodium `mc1.21.1-0.8.13-fabric` was installed from Modrinth. The modal named the disposable Fabric instance before confirmation; the existing user instance was not selected. Sodium appeared as an installed mod in the instance, then its remove dialog deleted it and restored the empty content state. The disposable instance was subsequently deleted through its own confirmation dialog; the library again showed only the pre-existing user instance. Evidence: `gui-fabric-install-progress-150s.png`, `gui-fabric-sodium-target-dialog.png`, `gui-fabric-instance-sodium-installed.png`, `gui-fabric-sodium-removed.png`, and `gui-fabric-instance-deleted.png` in `artifacts/windows-qa/`.
+
 At 150% DPI, the final restored window rect after startup settled at `19,8–1901,1026` in the monitor work area `0,0–1920,1034`. A previous immediate HWND measurement had appeared oversized, but a second measurement after three seconds showed the earlier build already fitted; the early sample was premature. The final installed build remained within bounds after four real restarts. Screenshots are local in `artifacts/windows-qa/`: `final-installed-startmenu.png`, `final-content.png`, `final-gallery.png`, `final-accounts.png`, `final-settings.png`, `final-new-build-modal.png`, `final-created-test-build.png`, `final-test-build-name-saved.png`, `final-delete-confirmation.png`, `final-test-build-deleted.png`, `final-maximized.png`, `final-taskbar-restored.png`, `final-java21-persisted-after-correct-save.png`, and `final-running-library.png`. These local files can show the owner's existing account name and are intentionally not committed.
 
 The MSI metadata reports ProductName UrodLauncher, ProductVersion 2.0.0 and `ALLUSERS=1`. Its silent per-machine install exited 1603 with Windows Installer error 1925: this non-elevated session cannot install for all users and silent mode cannot request UAC credentials. The package was not installed or uninstalled through MSI. NSIS final installation remains in place. No UAC or security feature was bypassed.
@@ -46,33 +48,35 @@ Five installed-launch samples measured time from invoking the Start Menu shortcu
 
 There are **147 unique automated test functions PASS, 0 FAIL and 9 SKIPPED**: 21 frontend tests, 123 Rust tests in the normal suite, and three formerly ignored tests explicitly run for installed Java, live Vanilla and the five-loader matrix. The five loader cases are subcases of one matrix test function; all five passed. The nine remaining ignored cases were not run.
 
-The following **23 manual verification scenarios** have **12 PASS, 0 FAIL, 5 BLOCKED and 6 SKIPPED**. Combined with automated functions, the recorded total is **159 PASS, 0 FAIL, 5 BLOCKED and 15 SKIPPED**; gates such as Clippy/build/audits are reported separately above, not counted as test functions.
+The following **25 manual verification scenarios** have **14 PASS, 0 FAIL, 5 BLOCKED and 6 SKIPPED**. Combined with automated functions, the recorded total is **161 PASS, 0 FAIL, 5 BLOCKED and 15 SKIPPED**; gates such as Clippy/build/audits are reported separately above, not counted as test functions.
 
-| Manual scenario                                            | Result                                                    |
-| ---------------------------------------------------------- | --------------------------------------------------------- |
-| Tagged baseline verification and normal uninstall          | PASS                                                      |
-| Final NSIS installation, version registration and shortcut | PASS                                                      |
-| Start Menu launch and four restart cycles                  | PASS                                                      |
-| Native window fit at 150% DPI                              | PASS                                                      |
-| Library/Content/Gallery/Accounts/Settings navigation       | PASS                                                      |
-| Test-instance create, rename and delete                    | PASS                                                      |
-| Modrinth `sodium` search and API comparison                | PASS                                                      |
-| Content compatibility dialog and warning                   | PASS                                                      |
-| Gallery empty state                                        | PASS                                                      |
-| Maximize, minimize and taskbar restore                     | PASS                                                      |
-| Java 21 detection, save and persistence after restart      | PASS                                                      |
-| MSI metadata, hashes and unsigned status                   | PASS                                                      |
-| MSI per-machine installation in non-elevated session       | BLOCKED — Windows Installer 1925                          |
-| MSI uninstall                                              | BLOCKED — MSI installation unavailable                    |
-| Microsoft OAuth and Minecraft entitlement                  | BLOCKED — owner login required                            |
-| Ely.by login and licensed skins                            | BLOCKED — owner account required                          |
-| Official-edition installation                              | BLOCKED — manifests unavailable                           |
-| DPI 100% and 125%                                          | SKIPPED — desktop fixed at 150%                           |
-| Multiple monitors                                          | SKIPPED — one display available                           |
-| GUI install/remove for mods, packs and shaders             | SKIPPED — no compatible disposable GUI instance installed |
-| Gallery display with a real screenshot                     | SKIPPED — existing library has none                       |
-| Live download cancellation and retry                       | SKIPPED — not exercised                                   |
-| Long soak and isolated filesystem throughput               | SKIPPED — not measured                                    |
+| Manual scenario                                            | Result                                 |
+| ---------------------------------------------------------- | -------------------------------------- |
+| Tagged baseline verification and normal uninstall          | PASS                                   |
+| Final NSIS installation, version registration and shortcut | PASS                                   |
+| Start Menu launch and four restart cycles                  | PASS                                   |
+| Native window fit at 150% DPI                              | PASS                                   |
+| Library/Content/Gallery/Accounts/Settings navigation       | PASS                                   |
+| Test-instance create, rename and delete                    | PASS                                   |
+| Modrinth `sodium` search and API comparison                | PASS                                   |
+| Content compatibility dialog and warning                   | PASS                                   |
+| Gallery empty state                                        | PASS                                   |
+| Maximize, minimize and taskbar restore                     | PASS                                   |
+| Java 21 detection, save and persistence after restart      | PASS                                   |
+| MSI metadata, hashes and unsigned status                   | PASS                                   |
+| MSI per-machine installation in non-elevated session       | BLOCKED — Windows Installer 1925       |
+| MSI uninstall                                              | BLOCKED — MSI installation unavailable |
+| Microsoft OAuth and Minecraft entitlement                  | BLOCKED — owner login required         |
+| Ely.by login and licensed skins                            | BLOCKED — owner account required       |
+| Official-edition installation                              | BLOCKED — manifests unavailable        |
+| DPI 100% and 125%                                          | SKIPPED — desktop fixed at 150%        |
+| Multiple monitors                                          | SKIPPED — one display available        |
+| GUI Fabric 1.21.1 game installation                        | PASS                                   |
+| GUI Sodium install and removal in disposable instance      | PASS                                   |
+| GUI resource packs, shader packs and modpacks              | SKIPPED — not exercised                |
+| Gallery display with a real screenshot                     | SKIPPED — existing library has none    |
+| Live download cancellation and retry                       | SKIPPED — not exercised                |
+| Long soak and isolated filesystem throughput               | SKIPPED — not measured                 |
 
 ## Package and security status
 
@@ -86,4 +90,4 @@ The release build excludes the development IPC bridge via `debug_assertions`. Mi
 
 ## Coverage limits
 
-Real Microsoft OAuth, Xbox entitlement, token refresh, Ely.by login and licensed skin operations require owner participation and were not claimed. Official editions need genuine UrodLauncher manifests. Mod, shader, resource-pack and modpack installation into a compatible GUI instance, cancellation/retry of real network downloads, gallery image rendering with real screenshots, DPI 100%/125%, multiple monitors, drag and drop, long soak and per-operation filesystem throughput were not exercised in this session. Fixture and Rust unit tests cover several of these code paths but do not replace native end-to-end proof.
+Real Microsoft OAuth, Xbox entitlement, token refresh, Ely.by login and licensed skin operations require owner participation and were not claimed. Official editions need genuine UrodLauncher manifests. Other mods, shader packs, resource packs and modpacks, cancellation/retry of real network downloads, gallery image rendering with real screenshots, DPI 100%/125%, multiple monitors, drag and drop, long soak and per-operation filesystem throughput were not exercised in this session. Fixture and Rust unit tests cover several of these code paths but do not replace native end-to-end proof.
