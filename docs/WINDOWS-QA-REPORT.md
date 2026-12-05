@@ -38,6 +38,8 @@ At 150% DPI, the final restored window rect after startup settled at `19,8–190
 
 The MSI metadata reports ProductName UrodLauncher, ProductVersion 2.0.0 and `ALLUSERS=1`. Its silent per-machine install exited 1603 with Windows Installer error 1925: this non-elevated session cannot install for all users and silent mode cannot request UAC credentials. The package was not installed or uninstalled through MSI. NSIS final installation remains in place. No UAC or security feature was bypassed.
 
+A final binary identity check compared the installed NSIS EXE with `target/release/UrodLauncher.exe`. Their lengths match, and exactly three bytes differ in Tauri's embedded bundle-type marker: `UNK` in the standalone file becomes `NSS` in the installed NSIS file, as specified by `tauri-utils` 2.10.0. The installed EXE hash is `DBBDC831E3A367AF53FE1C6560625B4F13514AF950554373A07F204B615200CE`. The checksum table below records the standalone build artifact, so this package-specific hash difference is expected.
+
 ## Live game tests and performance
 
 The opt-in Vanilla 1.21.1 test installed actual Minecraft files under `%TEMP%\urod-live-qa-1211`, launched a real Java 21 game PID, kept it running for its test interval, then stopped it successfully. Elapsed time was 213.56 s, including download, install, launch and stop. The separate five-loader network/launch matrix passed in 689.36 s: Vanilla, Forge 52.1.21, NeoForge 21.1.268, Fabric 0.20.1 and Quilt 0.31.0-beta.6 each installed, launched a Java game PID, remained running for the test interval and stopped. No player instance or saved world was touched; no Java process remained afterward. The game tests use a dedicated temporary test root and an offline test identity, so they do not prove Microsoft entitlement.
