@@ -25,6 +25,71 @@ use tokio::sync::{Mutex, OnceCell};
 use urod_app_lib::{AuthEngine, ElyAuthEngine};
 use urod_launcher_core::Engine;
 
+#[cfg(windows)]
+fn fitted_inner_size(
+	inner: tauri::PhysicalSize<u32>,
+	outer: tauri::PhysicalSize<u32>,
+	work_area: tauri::PhysicalSize<u32>,
+) -> Option<tauri::PhysicalSize<u32>> {
+	// Keep a small border inside the usable monitor area at every DPI scale.
+	let max_width = work_area.width.saturating_sub(16);
+	let max_height = work_area.height.saturating_sub(16);
+	let width_overflow = outer.width.saturating_sub(max_width);
+	let height_overflow = outer.height.saturating_sub(max_height);
+	(width_overflow > 0 || height_overflow > 0).then(|| {
+		tauri::PhysicalSize::new(
+			inner.width.saturating_sub(width_overflow),
+			inner.height.saturating_sub(height_overflow),
+		)
+	})
+}
+
+#[cfg(windows)]
+fn fit_main_window(window: &tauri::Window) -> tauri::Result<()> {
+	if window.is_maximized()? {
+		return Ok(());
+	}
+	let monitor = match window.current_monitor()? {
+		Some(monitor) => Some(monitor),
+		None => window.primary_monitor()?,
+	};
+	let Some(monitor) = monitor else {
+		return Ok(());
+	};
+	let work_area = monitor.work_area();
+	let outer = window.outer_size()?;
+	let inner = window.inner_size()?;
+	let fitted = fitted_inner_size(inner, outer, work_area.size);
+	let resized = fitted.is_some();
+	if let Some(size) = fitted {
+		window.set_size(size)?;
+	}
+	let position = window.outer_position()?;
+	let outer = window.outer_size()?;
+	let outside = i64::from(position.x) < i64::from(work_area.position.x)
+		|| i64::from(position.y) < i64::from(work_area.position.y)
+		|| i64::from(position.x) + i64::from(outer.width)
+			> i64::from(work_area.position.x) + i64::from(work_area.size.width)
+		|| i64::from(position.y) + i64::from(outer.height)
+			> i64::from(work_area.position.y) + i64::from(work_area.size.height);
+	if resized || outside {
+		let left = i64::from(work_area.position.x)
+			+ (i64::from(work_area.size.width) - i64::from(outer.width)).max(0) / 2;
+		let top = i64::from(work_area.position.y)
+			+ (i64::from(work_area.size.height) - i64::from(outer.height)).max(0) / 2;
+		window.set_position(tauri::PhysicalPosition::new(left as i32, top as i32))?;
+	}
+	Ok(())
+}
+
+fn restore_main_window(window: &tauri::Window) -> tauri::Result<()> {
+	use tauri_plugin_window_state::{StateFlags, WindowExt};
+	window.restore_state(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)?;
+	#[cfg(windows)]
+	fit_main_window(window)?;
+	Ok(())
+}
+
 struct AppState {
 	store: OnceCell<Store>,
 	auth: AuthEngine,
@@ -191,11 +256,23 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		.plugin(tauri_plugin_updater::Builder::new().build())
 		.plugin(
 			tauri_plugin_window_state::Builder::default()
+				.skip_initial_state("main")
 				.with_state_flags(
 					tauri_plugin_window_state::StateFlags::SIZE
 						| tauri_plugin_window_state::StateFlags::POSITION
 						| tauri_plugin_window_state::StateFlags::MAXIMIZED,
 				)
+				.build(),
+		)
+		.plugin(
+			tauri::plugin::Builder::<tauri::Wry>::new("main-window-state")
+				.on_window_ready(|window| {
+					if window.label() == "main"
+						&& let Err(error) = restore_main_window(&window)
+					{
+						tracing::warn!("main window state restoration failed: {error}");
+					}
+				})
 				.build(),
 		)
 		.plugin(
@@ -385,6 +462,23 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod boundary_tests {
 	use super::*;
+	#[cfg(windows)]
+	#[test]
+	fn windows_startup_window_fits_scaled_monitor() {
+		let size = |width, height| tauri::PhysicalSize::new(width, height);
+		assert_eq!(
+			fitted_inner_size(size(1240, 820), size(1256, 850), size(1920, 1040)),
+			None
+		);
+		assert_eq!(
+			fitted_inner_size(size(1550, 1025), size(1570, 1060), size(1600, 860)),
+			Some(size(1550, 809))
+		);
+		assert_eq!(
+			fitted_inner_size(size(1860, 1230), size(1880, 1260), size(1920, 1040)),
+			Some(size(1860, 994))
+		);
+	}
 
 	#[test]
 	fn deep_links_only_navigate_known_local_routes() {

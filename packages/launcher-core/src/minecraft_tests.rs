@@ -1,6 +1,9 @@
 //! Deterministic runtime orchestration tests; the executable is a test process, not Minecraft.
 use super::*;
-use serde_json::{Value, json};
+#[cfg(unix)]
+use serde_json::Value;
+use serde_json::json;
+#[cfg(unix)]
 use sha1::{Digest, Sha1};
 use std::io::Write;
 

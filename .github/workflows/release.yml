@@ -3,7 +3,7 @@ name: UrodLauncher desktop release
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/release.yml', '.github/workflows/check.yml']
+    paths: [".github/workflows/release.yml", ".github/workflows/check.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,9 +28,9 @@ jobs:
       - name: Validate packages, source and checksums
         run: |
           mkdir release-assets
-          find downloaded -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.pkg.tar.zst' \) -exec cp '{}' release-assets/ \;
+          find downloaded -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.pkg.tar.zst' \) -exec cp '{}' release-assets/ \;
           node scripts/check-release-version.mjs v2.0.0-pre-release
-          for file in UrodLauncher-Setup-2.0.0.exe UrodLauncher-2.0.0-amd64.deb UrodLauncher-2.0.0-x86_64.rpm UrodLauncher-2.0.0-x86_64.AppImage UrodLauncher-2.0.0-x86_64.pkg.tar.zst; do
+          for file in UrodLauncher-Setup-2.0.0.exe UrodLauncher-2.0.0-x64.msi UrodLauncher-2.0.0-amd64.deb UrodLauncher-2.0.0-x86_64.rpm UrodLauncher-2.0.0-x86_64.AppImage UrodLauncher-2.0.0-x86_64.pkg.tar.zst; do
             test -s "release-assets/$file"
           done
           git archive --format=tar.gz --prefix=UrodLauncher-2.0.0/ --output=release-assets/UrodLauncher-v2.0.0-pre-release-source.tar.gz HEAD

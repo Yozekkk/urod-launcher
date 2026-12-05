@@ -316,7 +316,7 @@ impl DownloadManager {
 		}
 		Err(Error::Invalid("too many HTTPS redirects".into()))
 	}
-	#[cfg(test)]
+	#[cfg(all(test, target_os = "linux"))]
 	pub(crate) fn has_fixtures(&self) -> bool {
 		!self.fixtures.lock().unwrap().is_empty()
 	}

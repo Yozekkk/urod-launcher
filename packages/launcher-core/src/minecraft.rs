@@ -566,7 +566,8 @@ impl Engine {
 				processors.len() as u64,
 				"Running loader installation processors",
 			);
-			let mut child = tokio::process::Command::new(&java.path)
+			let mut command = tokio::process::Command::new(&java.path);
+			command
 				.arg("-cp")
 				.arg(cp)
 				.arg(main)
@@ -574,8 +575,10 @@ impl Engine {
 				.current_dir(&instance.directory)
 				.stdout(Stdio::null())
 				.stderr(Stdio::null())
-				.kill_on_drop(true)
-				.spawn()?;
+				.kill_on_drop(true);
+			#[cfg(windows)]
+			command.creation_flags(0x08000000);
+			let mut child = command.spawn()?;
 			loop {
 				op.check()?;
 				if let Some(status) = child.try_wait()? {
@@ -824,14 +827,17 @@ impl Engine {
 		));
 		let jvm = zeroize::Zeroizing::new(jvm);
 		let game = zeroize::Zeroizing::new(game);
-		let mut child = tokio::process::Command::new(&java.path)
+		let mut command = tokio::process::Command::new(&java.path);
+		command
 			.args(jvm.iter())
 			.arg(&info.main_class)
 			.args(game.iter())
 			.current_dir(&instance.directory)
 			.stdout(Stdio::piped())
-			.stderr(Stdio::piped())
-			.spawn()?;
+			.stderr(Stdio::piped());
+		#[cfg(windows)]
+		command.creation_flags(0x08000000);
+		let mut child = command.spawn()?;
 		let pid = child
 			.id()
 			.ok_or_else(|| Error::Invalid("game process did not start".into()))?;

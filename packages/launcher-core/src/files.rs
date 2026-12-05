@@ -410,6 +410,20 @@ mod tests {
 		}
 		assert!(safe_relative("mods/example.jar").is_ok());
 	}
+	#[cfg(windows)]
+	#[test]
+	fn windows_unicode_path_is_contained_and_writable() {
+		let directory = tempfile::tempdir().unwrap();
+		let root = directory.path().join("Сборка с пробелами");
+		std::fs::create_dir(&root).unwrap();
+		let path = contained(&root, "mods/пример.jar").unwrap();
+		std::fs::create_dir(path.parent().unwrap()).unwrap();
+		std::fs::write(&path, b"test mod").unwrap();
+		assert_eq!(std::fs::read(path).unwrap(), b"test mod");
+		for name in ["mods/AUX.jar", "mods/LPT1.jar", "mods/..\\escape.jar"] {
+			assert!(contained(&root, name).is_err(), "{name}");
+		}
+	}
 	#[cfg(unix)]
 	#[test]
 	fn rejects_symlink_component() {
