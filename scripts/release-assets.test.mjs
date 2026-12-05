@@ -28,3 +28,27 @@ test('release stages exactly the three named packages and requires real files', 
 		fs.rmSync(root, { recursive: true, force: true })
 	}
 })
+
+
+test('pre-release tag preserves numeric installer versions for all five formats', () => {
+	const names = releaseNames('v2.0.0-pre-release')
+	assert.equal(names.windows, 'UrodLauncher-Setup-2.0.0.exe')
+	assert.equal(names.source, 'UrodLauncher-v2.0.0-pre-release-source.tar.gz')
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'urod-pre-release-test-'))
+	try {
+		for (const [platform, folder, name] of [
+			['linux-rpm', 'rpm', names.rpm],
+			['linux-appimage', 'appimage', names.appimage],
+		]) {
+			fs.mkdirSync(path.join(root, folder), { recursive: true })
+			const file = path.join(root, folder, name)
+			fs.writeFileSync(file, '')
+			assert.throws(() => stageReleaseArtifact({ tag: 'v2.0.0-pre-release', platform, bundleRoot: root, outputDir: path.join(root, 'out') }), /Empty/)
+			fs.writeFileSync(file, 'fixture')
+			stageReleaseArtifact({ tag: 'v2.0.0-pre-release', platform, bundleRoot: root, outputDir: path.join(root, 'out') })
+			assert.equal(fs.readFileSync(path.join(root, 'out', name), 'utf8'), 'fixture')
+		}
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true })
+	}
+})

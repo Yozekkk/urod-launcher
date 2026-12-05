@@ -1,0 +1,35 @@
+name: Publish verified Nix package definition
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nix-package.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish-nix:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive Nix package and extend release checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v2.0.0-pre-release
+          asset=UrodLauncher-2.0.0-nixos.tar.gz
+          test "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" = true
+          if gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fxq "$asset"; then
+            echo 'Nix package already published; refusing replacement' >&2
+            exit 1
+          fi
+          mkdir -p stage/UrodLauncher-2.0.0-nixos/packaging/nix
+          cp flake.nix flake.lock LICENSE NOTICE.md stage/UrodLauncher-2.0.0-nixos/
+          cp packaging/nix/default.nix stage/UrodLauncher-2.0.0-nixos/packaging/nix/
+          printf 'Packaging commit: %s\nApplication release: %s\n' "$GITHUB_SHA" "$tag" > stage/UrodLauncher-2.0.0-nixos/BUILDINFO.txt
+          tar -czf "$asset" -C stage UrodLauncher-2.0.0-nixos
+          gh release download "$tag" --pattern SHA256SUMS.txt
+          sha256sum "$asset" >> SHA256SUMS.txt
+          sha256sum "$asset" | sha256sum --check
+          gh release upload "$tag" "$asset"
+          gh release upload "$tag" SHA256SUMS.txt --clobber
