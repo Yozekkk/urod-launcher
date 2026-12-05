@@ -21,3 +21,4 @@ packaging/arch/*.pkg.tar.zst
 # Local verification artifacts may contain account names and machine paths.
 /docs/backend/evidence/
 /PROGRESS.md
+/artifacts/windows-qa/
