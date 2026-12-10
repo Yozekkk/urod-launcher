@@ -1424,7 +1424,7 @@ onUnmounted(() => {
 				alt="Значок UrodLauncher"
 			/>
 			<h2 id="about-title">UrodLauncher</h2>
-			<p class="profile-type">Версия {{ version }} · Stable</p>
+			<p class="profile-type">Версия {{ version }} · Pre-Release</p>
 			<p>Minecraft-лаунчер Города Уродов.</p>
 			<p>
 				Основан на открытом desktop-коде Modrinth App (Theseus). Copyright © Modrinth и участники

@@ -1,18 +1,39 @@
-name: UrodLauncher desktop release
+name: Publish Windows pre-release
 
 on:
-  push:
-    branches: [main]
-    paths: [".github/workflows/release.yml", ".github/workflows/check.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  packages:
-    uses: ./.github/workflows/check.yml
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
+jobs:
+  preflight:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require an existing version-matched pre-release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_TYPE" = tag
+          [[ "$GITHUB_REF_NAME" == v*-pre-release ]]
+          node scripts/check-release-version.mjs "$GITHUB_REF_NAME"
+          test "$(git rev-parse "$GITHUB_REF_NAME^{commit}")" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' > existing-tags.txt
+          if grep -Fxq "$GITHUB_REF_NAME" existing-tags.txt; then
+            echo 'Release exists; refusing to replace it.' >&2
+            exit 1
+          fi
+  packages:
+    needs: preflight
+    uses: ./.github/workflows/windows.yml
   publish:
     needs: packages
     runs-on: ubuntu-22.04
@@ -20,36 +41,28 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
+          name: windows-installers
           path: downloaded
-      - name: Validate packages, source and checksums
+      - name: Stage verified Windows packages and exact tagged source
         run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
           mkdir release-assets
-          find downloaded -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.pkg.tar.zst' \) -exec cp '{}' release-assets/ \;
-          node scripts/check-release-version.mjs v2.0.0-pre-release
-          for file in UrodLauncher-Setup-2.0.0.exe UrodLauncher-2.0.0-x64.msi UrodLauncher-2.0.0-amd64.deb UrodLauncher-2.0.0-x86_64.rpm UrodLauncher-2.0.0-x86_64.AppImage UrodLauncher-2.0.0-x86_64.pkg.tar.zst; do
-            test -s "release-assets/$file"
+          for name in "UrodLauncher-Setup-$version.exe" "UrodLauncher-$version-x64.msi"; do
+            file=$(find downloaded -type f -name "$name")
+            test -n "$file" && test -s "$file"
+            cp "$file" release-assets/
           done
-          git archive --format=tar.gz --prefix=UrodLauncher-2.0.0/ --output=release-assets/UrodLauncher-v2.0.0-pre-release-source.tar.gz HEAD
+          git archive --format=tar.gz --prefix="UrodLauncher-$version/" --output="release-assets/UrodLauncher-$GITHUB_REF_NAME-source.tar.gz" HEAD
           (cd release-assets && sha256sum UrodLauncher-* > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
-      - name: Publish verified pre-release and retire merged development branch
+      - name: Publish without replacing existing releases or assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=v2.0.0-pre-release
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo 'Release already exists; refusing to replace published assets.' >&2
-            exit 1
-          fi
-          test "$(git rev-parse origin/release-1.0.0)" = 44e24d0818acc5b95abcaf7236245ffa60055c1f
-          git merge-base --is-ancestor e69f130530d7081f43dbc81a2f1c2feb573cea71 HEAD
-          gh release create "$tag" release-assets/* --target "$GITHUB_SHA" --prerelease --title 'UrodLauncher 2.0.0 Pre-Release' --notes-file docs/RELEASE_NOTES_2.0.0.md
-          branch=UrodLauncher-pre-release-2.0.0
-          if head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq .object.sha 2>/dev/null); then
-            test "$head" = e69f130530d7081f43dbc81a2f1c2feb573cea71
-            gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
-          fi
+          version=$(node -p 'require("./package.json").version')
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' > existing-tags.txt
+          if grep -Fxq "$GITHUB_REF_NAME" existing-tags.txt; then exit 1; fi
+          gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --prerelease --latest=false --title "UrodLauncher $version Pre-Release — Windows Native Edition" --notes-file "docs/RELEASE_NOTES_$version.md"

@@ -1,0 +1,93 @@
+name: Windows native checks and packages
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-release-version.mjs
+      - run: node --test scripts/release-assets.test.mjs
+      - run: pnpm prepr:frontend:app
+      - run: pnpm build
+      - run: cargo fmt --package urod-launcher --package urod-app-lib --package urod-launcher-core --check
+      - run: cargo check --locked -p urod-launcher -p urod-app-lib -p urod-launcher-core --all-targets
+      - run: cargo clippy --locked -p urod-launcher -p urod-app-lib -p urod-launcher-core --all-targets --no-deps -- -D warnings
+      - run: cargo test --locked -p urod-launcher -p urod-app-lib -p urod-launcher-core
+      - run: pnpm app:build --bundles nsis,msi --config tauri.ci.conf.json
+      - name: Validate and silently install Windows NSIS package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expected = (Get-Content package.json | ConvertFrom-Json).version
+          $installer = Get-ChildItem target/release/bundle/nsis -Filter "UrodLauncher-Setup-$expected.exe" | Select-Object -First 1
+          if (-not $installer -or $installer.Length -lt 1000000) { throw 'Missing or truncated NSIS installer' }
+          $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "NSIS installation failed: $($process.ExitCode)" }
+          $app = Get-Item (Join-Path $env:LOCALAPPDATA 'UrodLauncher\UrodLauncher.exe') -ErrorAction SilentlyContinue
+          if (-not $app) { throw 'Installed UrodLauncher.exe was not found' }
+          if ($app.VersionInfo.ProductVersion -notmatch ('^' + [regex]::Escape($expected) + '(?:\.|$)')) {
+            throw "Installed binary has unexpected version: $($app.VersionInfo.ProductVersion)"
+          }
+          Write-Host "Installed $($app.FullName), version $($app.VersionInfo.ProductVersion)"
+          $process = Start-Process -FilePath $app.FullName -PassThru
+          $ready = $false
+          for ($attempt = 0; $attempt -lt 100; $attempt++) {
+            Start-Sleep -Milliseconds 200
+            $process.Refresh()
+            if ($process.MainWindowHandle -ne 0) { $ready = $true; break }
+            if ($process.HasExited) { break }
+          }
+          if (-not $ready) { throw 'Installed native application did not open a window' }
+          Write-Host "Native window opened: $($process.MainWindowHandle)"
+          if (-not $process.CloseMainWindow()) { throw 'Native window did not accept close request' }
+          if (-not $process.WaitForExit(10000)) { throw 'Native window did not close within 10 seconds' }
+      - name: Validate MSI and calculate Windows checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $msi = Get-Item "target/release/bundle/msi/UrodLauncher-$version-x64.msi"
+          if ($msi.Length -lt 1000000) { throw 'Missing or truncated MSI package' }
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $database = $installer.OpenDatabase($msi.FullName, 0)
+          $view = $database.OpenView("SELECT Value FROM Property WHERE Property = 'ProductVersion'")
+          $view.Execute()
+          $record = $view.Fetch()
+          if (-not $record -or $record.StringData(1) -ne $version) { throw 'MSI ProductVersion mismatch' }
+          $files = @(
+            "target/release/bundle/nsis/UrodLauncher-Setup-$version.exe",
+            $msi.FullName,
+            'target/release/UrodLauncher.exe'
+          )
+          $checksums = foreach ($file in $files) {
+            $item = Get-Item $file
+            "$(Get-FileHash $item.FullName -Algorithm SHA256 | Select-Object -ExpandProperty Hash)  $($item.Name)"
+          }
+          $checksums | Set-Content -Path target/release/bundle/SHA256SUMS-windows.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: |
+            target/release/bundle/nsis/UrodLauncher-Setup-*.exe
+            target/release/bundle/msi/UrodLauncher-*-x64.msi
+            target/release/UrodLauncher.exe
+            target/release/bundle/SHA256SUMS-windows.txt
+          if-no-files-found: error
