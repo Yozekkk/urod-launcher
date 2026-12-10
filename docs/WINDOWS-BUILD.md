@@ -1,5 +1,17 @@
 # Windows build and installation
 
+## Current 2.0.1 distribution
+
+Checkout `v2.0.1-pre-release` for the exact Windows release source. Main may contain documentation updates while retaining the published Linux 2.0.0 application source. Use the commands below from the Windows tag or `windows/2.0.1-pre-release`.
+
+The 2.0.1 MSVC build produces `target/release/bundle/nsis/UrodLauncher-Setup-2.0.1.exe`, `target/release/bundle/msi/UrodLauncher-2.0.1-x64.msi` and `target/release/UrodLauncher.exe`. Distribution names the latter `UrodLauncher-2.0.1-Windows-x64.exe`. It was launched successfully with only the EXE copied outside the build tree. WebView2 remains required; Java is required for Minecraft. The optional ZIP carries the same EXE with GPL/provenance notices and usage instructions; it uses the standard shared app data directory.
+
+NSIS upgrade from 2.0.0 completed with exit 0, version 2.0.1 and unchanged application database table digests. Start Menu launch and native About were verified. MSI ProductVersion is 2.0.1, template `x64;0`, ALLUSERS=1. MSI installation remains BLOCKED in the non-elevated session; use NSIS for the verified installation route. No signing certificate is configured.
+
+Final distribution sizes and hashes are published in the release's `SHA256SUMS.txt`; the post-upload verification report records the exact build commit and download comparison. Do not compare these with the historical 2.0.0 hashes below. Linux 2.0.0 packages and pinned Nix artifact remain unchanged.
+
+## Historical adaptation build (2.0.0)
+
 Source: `v2.0.0-pre-release` (`5a0b4fd12eba5ca02762c2ce877771c29e079e8e`). Build target: Windows x86_64 MSVC. The repository pins Rust 1.95.0 and pnpm 10.30.3 in `package.json`.
 
 ## Prerequisites

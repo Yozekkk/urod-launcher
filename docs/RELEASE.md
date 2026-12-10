@@ -1,32 +1,13 @@
-# UrodLauncher release process
+# Release process
 
-Application/package metadata is 2.0.0; internal Rust libraries retain independent versions. The former main commit is preserved unchanged in release-1.0.0. The release tag must point to the checked `main` commit. Release notes: [RELEASE_NOTES_2.0.0.md](RELEASE_NOTES_2.0.0.md). The [readiness audit](STABLE_1.0.0_AUDIT.md) and [test report](TEST-REPORT.md) distinguish verified paths from known limitations.
+Windows application metadata is 2.0.1. Internal Rust libraries keep independent versions. The Nix definition remains pinned to the published Linux 2.0.0 DEB and its real checksum; it is not a Linux 2.0.1 build.
 
-## Required checks
+1. Work on `windows/2.0.1-pre-release`, based on the completed Windows adaptation. Preserve existing tags and historical branches.
+2. Run the required frontend, Rust, release-version, release-assets and README checks; see [Windows build](WINDOWS-BUILD.md). Run real native installed-app QA, including user-data preservation.
+3. Commit the final sources and rebuild `pnpm app:build --bundles nsis,msi` from that exact commit. Archive source with `git archive` and checksum every published file. Test a standalone EXE outside the build directory before offering it; document WebView2 requirements and include GPL notices in the companion ZIP.
+4. Push the branch, verify its remote SHA, and create `v2.0.1-pre-release` at the build commit. Do not move an existing tag.
+5. Publish a GitHub Pre-Release with verified artifacts and `SHA256SUMS.txt`; refuse existing releases/assets. Download published files again and verify their hashes and source archive.
 
-```bash
-pnpm install --frozen-lockfile
-pnpm prepr:frontend:app
-pnpm build
-pnpm audit --prod
-python3 scripts/check-readme-assets.py
-node --test scripts/release-assets.test.mjs
-node scripts/check-stage2-boundary.mjs
-cargo fmt --package urod-launcher --package urod-app-lib --package urod-launcher-core --check
-cargo check --locked -p urod-launcher -p urod-app-lib -p urod-launcher-core --all-targets
-cargo clippy --locked -p urod-launcher -p urod-app-lib -p urod-launcher-core --all-targets --no-deps -- -D warnings
-cargo test --locked -p urod-launcher -p urod-app-lib -p urod-launcher-core
-```
+`check.yml` runs Linux checks/packages and calls reusable `windows.yml`. Windows runs all three Rust crates, frontend checks, NSIS/MSI packaging, native installed-window smoke testing and metadata/checksum validation. `release.yml` is an explicit manual workflow on a version-matched pre-release tag, reuses Windows checks and publishes Windows installers plus exact tagged source. It no longer publishes merely because a workflow file changes on main, and never deletes historical branches. The standalone EXE/companion ZIP are additional locally verified artifacts; automated publication does not claim their portable validation.
 
-Run the native GUI with isolated data at the minimum and standard window sizes. `check.yml` builds NSIS, DEB, RPM, AppImage and Arch packages using the verified Rust 1.95 toolchain (Arch uses its distribution toolchain). Its Windows job silently installs the NSIS package and checks the installed binary version; this is not a Windows GUI test. The Debian job installs the DEB and checks its desktop entry. The Arch job installs the PKG with pacman and checks its executable and desktop entry.
-
-## Publication
-
-1. The authorized 2.0.0 publication workflow runs when its build configuration changes on main, or via workflow_dispatch. It reuses check.yml and refuses publication if any required package/check job fails.
-2. The workflow validates all five actual installers, archives corresponding GPL source and writes SHA256SUMS.txt. Only then it creates v2.0.0-pre-release at the exact workflow commit and publishes **UrodLauncher 2.0.0 Pre-Release** with prerelease=true. It refuses to overwrite an existing release.
-3. Archive preservation is checked against the former main SHA. The old development branch is deleted only if its head is the already merged verified commit. No force push is used. Other tags, branches and the stable release are untouched.
-4. Check public assets, their hashes and README links after publication. Add the Nix flake only with the real DEB hash and verify autoPatchelf/wrapping and native launch. Nix wraps the same released binary; it does not claim a fresh native source build.
-
-The Fedora check installs the RPM in a Fedora container. AppImage extraction validates AppRun and its desktop entry. Neither container installation nor archive extraction proves a complete interactive GUI session. Keep those distinctions in README and the release report. The previously verified NixOS native GUI/game results remain in docs/backend/PRE-RELEASE-2.md.
-
-Never substitute an NCreate signing key or claim that these packages are signed. The Tauri updater remains disabled because UrodLauncher has no signing key and update endpoint. Windows Authenticode signing is separate future work. Live account access and platform GUI checks not performed for this release are listed in the notes, not reported as passed.
+Do not treat CI native-window creation as a complete interactive UI test. Local screenshot evidence and live Microsoft/Ely.by limits are in [Windows QA](WINDOWS-QA-REPORT.md). No signing key or updater endpoint is configured. Linux packaging jobs remain available, but this Windows release does not publish Linux 2.0.1 binaries.

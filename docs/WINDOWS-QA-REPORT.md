@@ -1,4 +1,37 @@
-# Windows 2.0.0 Pre-Release QA
+# Windows QA
+
+## 2.0.1 Pre-Release regression (2026-12-10)
+
+Based on adaptation commit `fe74db12c21ea3ab2690c863173e4cca3506c63c`, with published main `5f085eb87a707660ca93dc48d8340c4fecd8630d` merged to preserve Linux/Nix work. The exact distribution source is tag `v2.0.1-pre-release`; publication verification is recorded separately after upload.
+
+New automated tests: **147 PASS, 0 FAIL, 12 SKIPPED** (123 Rust, 21 frontend, 3 release staging tests; the 12 skipped Rust tests require explicit live-test opt-in). Frozen install, TypeScript, ESLint, Prettier, production frontend build, Rustfmt, Cargo Check and strict Clippy passed. Native MSVC release packaging produced new NSIS and MSI binaries with version 2.0.1.
+
+New manual scenarios: **10 PASS, 0 FAIL, 1 BLOCKED, 3 SKIPPED**:
+
+| Scenario                          | Status  | Observed evidence                                                                                                                                                         |
+| --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NSIS upgrade from installed 2.0.0 | PASS    | Silent installer exit 0; installed ProductVersion/FileVersion 2.0.1                                                                                                       |
+| User data preservation            | PASS    | Read-only digests of all nine SQLite application tables identical before/after upgrade; one account and one instance retained                                             |
+| Start Menu and About              | PASS    | Native window launched through existing shortcut; About says 2.0.1 Pre-Release                                                                                            |
+| Library                           | PASS    | Existing instance displayed; keyboard input into search produces correct empty filtered state                                                                             |
+| Modrinth catalog                  | PASS    | Loading state resolves to real project cards with titles, authors and images                                                                                              |
+| Telegram news                     | PASS    | Actual dated posts rendered, refresh clicked, images loaded; descending dates observed                                                                                    |
+| Gallery                           | PASS    | Native empty state and sort selector rendered                                                                                                                             |
+| Java settings                     | PASS    | Previously saved Java 21 installation path remains displayed and validated                                                                                                |
+| Account statistics                | PASS    | Existing account's zero-session statistics render correctly; no account modified                                                                                          |
+| Standalone EXE                    | PASS    | Only EXE copied outside build tree to a temporary directory, native window opens and About confirms 2.0.1; closed normally and installed app relaunched                   |
+| MSI installation                  | BLOCKED | Package is per-machine (ALLUSERS=1), current session is not elevated; previous 2.0.0 attempt failed with error 1925. New MSI metadata validated, installation not claimed |
+| Microsoft sign-in/license         | SKIPPED | Requires owner's interactive licensed account                                                                                                                             |
+| Ely.by sign-in                    | SKIPPED | No owner sign-in performed                                                                                                                                                |
+| New live Minecraft/loader matrix  | SKIPPED | Engine unchanged since documented 2.0.0 live matrix; not repeated for metadata/UI-label release                                                                           |
+
+Combined counted tests/scenarios: **157 PASS, 0 FAIL, 1 BLOCKED, 15 SKIPPED**. Build/static-analysis gates are reported separately and are not added as extra test cases. The older 161-PASS adaptation result below is historical and is not added to this total.
+
+Real desktop evidence is kept locally in ignored `artifacts/windows-qa/2.0.1/` (About, news, catalog, gallery, Java, statistics and standalone screenshots plus compiler logs). Public screenshots are direct captures of the native content region in `docs/screenshots/windows-2.0.1/`; Library deliberately has a search filter so private instance names are absent. No browser substitute or generated UI image was used. The Computer Use capture API timed out; native Win32 mouse/keyboard and screen capture were used as the authorized fallback. Display scaling remained 150%.
+
+Standalone startup was verified on this Windows 10 x64 machine with WebView2 installed. It shares the normal application data directory and is not an isolated portable profile. Java is needed to launch Minecraft. Binaries are unsigned. No new performance improvement is claimed; measurements and security audit results below belong to the adaptation stage. Dependencies were not changed during the 2.0.1 version bump.
+
+## Historical 2.0.0 Pre-Release QA
 
 Source tag `v2.0.0-pre-release` resolves to `5a0b4fd12eba5ca02762c2ce877771c29e079e8e`. Work was performed on `windows/2.0.0-native` on Windows 10 Pro 22H2 x86_64 with MSVC, at 150% display scaling. The final commit SHA is reported at handoff; embedding a commit's own SHA in its contents is impossible.
 
