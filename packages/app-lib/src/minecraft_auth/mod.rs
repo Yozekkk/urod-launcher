@@ -59,7 +59,15 @@ pub(crate) async fn login_finish(
 	code: &str,
 	flow: MinecraftLoginFlow,
 ) -> crate::Result<Credentials> {
-	if flow.created.elapsed() > std::time::Duration::from_secs(600) {
+	login_finish_at(code, flow, Instant::now()).await
+}
+
+async fn login_finish_at(
+	code: &str,
+	flow: MinecraftLoginFlow,
+	now: Instant,
+) -> crate::Result<Credentials> {
+	if now.duration_since(flow.created) > std::time::Duration::from_secs(600) {
 		return Err(Error::OtherError("Microsoft login flow expired".into()));
 	}
 	let pair = flow.pair;
@@ -184,6 +192,10 @@ impl DeviceTokenPair {
 impl MinecraftLoginFlow {
 	/// Validates the exact upstream OAuth callback and one-time state before accepting a code.
 	pub fn code_from_redirect(&self, url: &Url) -> crate::Result<Option<String>> {
+		self.code_from_redirect_at(url, Instant::now())
+	}
+
+	fn code_from_redirect_at(&self, url: &Url, now: Instant) -> crate::Result<Option<String>> {
 		if url.scheme() != "https"
 			|| url.host_str() != Some("login.live.com")
 			|| url.path() != "/oauth20_desktop.srf"
@@ -193,7 +205,7 @@ impl MinecraftLoginFlow {
 		{
 			return Ok(None);
 		}
-		if self.created.elapsed() > std::time::Duration::from_secs(600) {
+		if now.duration_since(self.created) > std::time::Duration::from_secs(600) {
 			return Err(Error::OtherError("Microsoft OAuth flow expired".into()));
 		}
 		if url.fragment().is_some() {
@@ -903,22 +915,39 @@ mod tests {
 					.is_err()
 			);
 		}
-		let mut expired = flow();
-		expired.created = Instant::now() - std::time::Duration::from_secs(601);
+		let expired = flow();
+		let now = expired.created + std::time::Duration::from_secs(601);
 		assert!(
 			expired
-				.code_from_redirect(
+				.code_from_redirect_at(
 					&Url::parse("https://login.live.com/oauth20_desktop.srf?state=expected&code=a")
-						.unwrap()
+						.unwrap(),
+					now,
 				)
 				.is_err()
 		);
 	}
 	#[tokio::test]
 	async fn expired_flow_cannot_exchange_code_even_without_callback_parser() {
-		let mut expired = flow();
-		expired.created = Instant::now() - std::time::Duration::from_secs(601);
-		assert!(login_finish("synthetic-code", expired).await.is_err());
+		let expired = flow();
+		let now = expired.created + std::time::Duration::from_secs(601);
+		let error = login_finish_at("synthetic-code", expired, now)
+			.await
+			.err()
+			.expect("expired flow must be rejected before exchanging the code");
+		assert!(error.to_string().contains("Microsoft login flow expired"));
+	}
+
+	#[test]
+	fn callback_accepts_code_at_expiration_boundary() {
+		let current = flow();
+		let now = current.created + std::time::Duration::from_secs(600);
+		let url =
+			Url::parse("https://login.live.com/oauth20_desktop.srf?state=expected&code=a").unwrap();
+		assert_eq!(
+			current.code_from_redirect_at(&url, now).unwrap(),
+			Some("a".into())
+		);
 	}
 
 	#[test]
