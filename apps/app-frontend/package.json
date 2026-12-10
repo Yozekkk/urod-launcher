@@ -15,7 +15,7 @@
 	"dependencies": {
 		"@tauri-apps/api": "^2.11.1",
 		"@tauri-apps/plugin-autostart": "^2.5.1",
-		"dompurify": "^3.4.17",
+		"dompurify": "^3.5.0",
 		"lucide-vue-next": "^0.468.0",
 		"markdown-it": "^15.0.3",
 		"skinview3d": "3.4.2",
