@@ -5,6 +5,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import re
 import struct
+from urllib.parse import urlparse
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,7 +43,7 @@ def main() -> None:
 	images_checked = 0
 	links_checked = 0
 	for readme in README_FILES:
-		content = readme.read_text()
+		content = readme.read_text(encoding="utf-8")
 		parser = Links()
 		parser.feed(content)
 		images = parser.images + IMAGE_PATTERN.findall(content)
@@ -51,7 +52,14 @@ def main() -> None:
 			raise AssertionError(f"README lacks its intended visual assets: {readme}")
 		for source in images:
 			if source.startswith(("http:", "https:", "//")):
-				raise AssertionError(f"Remote image in README: {source}")
+				url = urlparse(source)
+				allowed_badge = url.scheme == "https" and (
+					(url.netloc == "img.shields.io" and url.path.startswith("/badge/"))
+					or (url.netloc == "github.com" and url.path == "/Yozekkk/urod-launcher/actions/workflows/check.yml/badge.svg")
+				)
+				if not allowed_badge:
+					raise AssertionError(f"Unapproved remote image in README: {source}")
+				continue
 			path = readme.parent / source.split("#", 1)[0]
 			if not path.is_file():
 				raise AssertionError(f"Missing image: {path}")
