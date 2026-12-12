@@ -770,11 +770,13 @@ impl Engine {
 				classpath.join(separator()),
 			]
 		};
-		if instance.loader == crate::Loader::Neoforge {
-			// The NeoForge client processor supplies the transformed Minecraft module.
-			// Keep the inherited vanilla client JAR on the classpath for launcher
-			// compatibility, but prevent ModLauncher from discovering it as a second
-			// Minecraft module.
+		if matches!(
+			instance.loader,
+			crate::Loader::Forge | crate::Loader::Neoforge
+		) {
+			// Forge and NeoForge supply a transformed Minecraft module. Keep the
+			// inherited vanilla JAR for classpath compatibility, but exclude it
+			// from ModLauncher's module discovery.
 			ignore_vanilla_client_module(&mut jvm, &instance.game_version);
 		}
 		jvm.push(format!("-Xmx{}M", instance.memory_mb));
@@ -1400,15 +1402,20 @@ mod tests {
 
 	use super::*;
 	#[test]
-	fn neoforge_does_not_load_the_vanilla_jar_as_a_second_minecraft_module() {
-		let mut args = vec!["-DignoreList=client-extra,neoforge-21.1.250.jar".into()];
-		ignore_vanilla_client_module(&mut args, "1.21.1");
-		assert_eq!(
-			args[0],
-			"-DignoreList=client-extra,neoforge-21.1.250.jar,1.21.1.jar"
-		);
-		ignore_vanilla_client_module(&mut args, "1.21.1");
-		assert_eq!(args[0].matches("1.21.1.jar").count(), 1);
+	fn modded_loaders_do_not_load_the_vanilla_jar_as_a_second_minecraft_module() {
+		for (version, initial) in [
+			("1.21.1", "-DignoreList=client-extra,neoforge-21.1.250.jar"),
+			(
+				"1.20.1",
+				"-DignoreList=client-extra,1.20.1-forge-47.4.29.jar",
+			),
+		] {
+			let mut args = vec![initial.into()];
+			ignore_vanilla_client_module(&mut args, version);
+			assert_eq!(args[0], format!("{initial},{version}.jar"));
+			ignore_vanilla_client_module(&mut args, version);
+			assert_eq!(args[0].matches(&format!("{version}.jar")).count(), 1);
+		}
 	}
 	#[test]
 	fn upstream_mirror_maven_coordinates_use_official_repositories() {

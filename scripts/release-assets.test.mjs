@@ -79,12 +79,12 @@ test('pre-release tag preserves numeric installer versions for all five formats'
 	}
 })
 
-test('Windows 2.0.1 pre-release stages NSIS and MSI with numeric versions', () => {
-	const tag = 'v2.0.1-pre-release'
+test('Windows 2.2.0 pre-release stages NSIS and MSI with numeric versions', () => {
+	const tag = 'v2.2.0-pre-release'
 	const names = releaseNames(tag)
-	assert.equal(names.windows, 'UrodLauncher-Setup-2.0.1.exe')
-	assert.equal(names.msi, 'UrodLauncher-2.0.1-x64.msi')
-	assert.equal(names.source, 'UrodLauncher-v2.0.1-pre-release-source.tar.gz')
+	assert.equal(names.windows, 'UrodLauncher-Setup-2.2.0.exe')
+	assert.equal(names.msi, 'UrodLauncher-2.2.0-x64.msi')
+	assert.equal(names.source, 'UrodLauncher-v2.2.0-pre-release-source.tar.gz')
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'urod-windows-release-'))
 	try {
 		fs.mkdirSync(path.join(root, 'msi'))

@@ -550,17 +550,21 @@ pub async fn core_open_folder(
 	let e = engine(&window, &state).await?;
 	let instance = e.instance(&instance_id).await.map_err(core_error)?;
 	let store = state.store().await?;
-	let path = store
-		.game_directory()
-		.await?
-		.join("instances")
-		.join(&instance.id);
-	if tokio::fs::canonicalize(&path)
+	let root = tokio::fs::canonicalize(store.game_directory().await?.join("instances"))
 		.await
-		.map_err(|_| "Папка сборки недоступна".to_string())?
-		!= tokio::fs::canonicalize(&instance.directory)
-			.await
-			.map_err(|_| "Папка сборки недоступна".to_string())?
+		.map_err(|_| "Папка сборок недоступна".to_string())?;
+	let game = tokio::fs::canonicalize(&instance.directory)
+		.await
+		.map_err(|_| "Папка сборки недоступна".to_string())?;
+	let path = if game.file_name().is_some_and(|part| part == ".minecraft") {
+		game.parent()
+			.ok_or("Некорректная папка сборки")?
+			.to_path_buf()
+	} else {
+		game.clone()
+	};
+	if path.parent() != Some(root.as_path())
+		|| (path != game && game.parent() != Some(path.as_path()))
 	{
 		return Err("Некорректная папка сборки".into());
 	}

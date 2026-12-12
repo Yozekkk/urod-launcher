@@ -9,6 +9,8 @@ pub(crate) fn safe_relative(value: &str) -> Result<PathBuf> {
 	if value.len() > 1024
 		|| value.split('/').any(|x| {
 			x.len() > 255
+				|| x.contains('\\')
+				|| crate::instances::windows_reserved_component(x)
 				|| x.chars()
 					.any(|c| c.is_control() || matches!(c, '<' | '>' | '"' | '|' | '?' | '*'))
 				|| x.is_empty()
@@ -23,16 +25,32 @@ pub(crate) fn safe_relative(value: &str) -> Result<PathBuf> {
 pub(crate) fn contained(root: &Path, relative: &str) -> Result<PathBuf> {
 	let path = safe_relative(relative)?;
 	let mut current = root.to_path_buf();
-	if std::fs::symlink_metadata(root).is_ok_and(|m| m.file_type().is_symlink()) {
+	if unsafe_link(root) {
 		return Err(Error::Invalid("symlinked instance directory".into()));
 	}
 	for part in path.components() {
 		current.push(part);
-		if std::fs::symlink_metadata(&current).is_ok_and(|m| m.file_type().is_symlink()) {
+		if unsafe_link(&current) {
 			return Err(Error::Invalid("symlinked instance path".into()));
 		}
 	}
 	Ok(current)
+}
+pub(crate) fn unsafe_link(path: &Path) -> bool {
+	let Ok(metadata) = std::fs::symlink_metadata(path) else {
+		return false;
+	};
+	if metadata.file_type().is_symlink() {
+		return true;
+	}
+	#[cfg(windows)]
+	{
+		use std::os::windows::fs::MetadataExt;
+		if metadata.file_attributes() & 0x400 != 0 {
+			return true;
+		}
+	}
+	false
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Change {
@@ -57,7 +75,20 @@ pub(crate) struct Transaction {
 impl Engine {
 	pub(crate) fn instance_path(&self, id: &str) -> Result<PathBuf> {
 		uuid::Uuid::parse_str(id).map_err(|_| Error::Invalid("invalid instance id".into()))?;
-		Ok(self.root.join("instances").join(id))
+		let path = self
+			.instance_paths
+			.read()
+			.map_err(|_| Error::Invalid("instance path index unavailable".into()))?
+			.get(id)
+			.cloned()
+			.ok_or_else(|| Error::Invalid("instance not found".into()))?;
+		if unsafe_link(&self.root.join("instances"))
+			|| unsafe_link(&path)
+			|| path.parent().is_some_and(unsafe_link)
+		{
+			return Err(Error::Invalid("linked instance directory".into()));
+		}
+		Ok(path)
 	}
 	pub(crate) async fn prepare_transaction(
 		&self,
@@ -373,6 +404,28 @@ impl Engine {
 		}
 		Ok(())
 	}
+}
+pub(crate) fn validate_instance_directory(root: &Path, id: &str, path: &Path) -> Result<()> {
+	uuid::Uuid::parse_str(id).map_err(|_| Error::Invalid("invalid instance id".into()))?;
+	let base = root.join("instances");
+	if path == base.join(id) {
+		return Ok(());
+	}
+	let parent = path
+		.parent()
+		.ok_or_else(|| Error::Invalid("invalid instance directory".into()))?;
+	if path.file_name().is_some_and(|part| part == ".minecraft")
+		&& parent.parent() == Some(base.as_path())
+		&& parent
+			.file_name()
+			.and_then(|part| part.to_str())
+			.is_some_and(crate::instances::valid_folder_name)
+	{
+		return Ok(());
+	}
+	Err(Error::Invalid(
+		"instance directory is outside managed storage".into(),
+	))
 }
 impl Transaction {
 	pub async fn persist(&self) -> Result<()> {

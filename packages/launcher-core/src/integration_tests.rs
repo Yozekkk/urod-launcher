@@ -29,6 +29,287 @@ fn create(name: &str, loader: Loader) -> CreateInstance {
 }
 
 #[tokio::test]
+async fn named_instance_uses_persistent_minecraft_directory_and_metadata() {
+	let (root, engine) = engine().await;
+	let instance = engine
+		.create_instance(create("Мир Survival 1.21", Loader::Vanilla))
+		.await
+		.unwrap();
+	let folder = root.path().join("instances").join("Мир Survival 1.21");
+	assert_eq!(Path::new(&instance.directory), folder.join(".minecraft"));
+	assert!(folder.join(".minecraft").is_dir());
+	let metadata: Value =
+		serde_json::from_slice(&tokio::fs::read(folder.join("instance.json")).await.unwrap())
+			.unwrap();
+	assert_eq!(metadata["id"], instance.id);
+	assert_eq!(metadata["name"], instance.name);
+	assert_eq!(
+		engine.instance_path(&instance.id).unwrap(),
+		folder.join(".minecraft")
+	);
+}
+
+#[tokio::test]
+async fn rename_preserves_world_and_id_across_engine_reopen() {
+	let (root, engine) = engine().await;
+	let instance = engine
+		.create_instance(create("First Name", Loader::Vanilla))
+		.await
+		.unwrap();
+	let world = Path::new(&instance.directory)
+		.join("saves")
+		.join("Test World");
+	tokio::fs::create_dir_all(&world).await.unwrap();
+	tokio::fs::write(world.join("level.dat"), b"world data")
+		.await
+		.unwrap();
+	let renamed = engine
+		.edit_instance(&instance.id, create("Second Name", Loader::Vanilla))
+		.await
+		.unwrap();
+	assert_eq!(renamed.id, instance.id);
+	assert!(!root.path().join("instances").join("First Name").exists());
+	assert_eq!(
+		tokio::fs::read(Path::new(&renamed.directory).join("saves/Test World/level.dat"))
+			.await
+			.unwrap(),
+		b"world data"
+	);
+	let reopened = Engine::open(root.path().into(), engine.pool.clone())
+		.await
+		.unwrap();
+	assert_eq!(
+		reopened.instance_path(&instance.id).unwrap(),
+		PathBuf::from(&renamed.directory)
+	);
+	assert_eq!(
+		reopened.instance(&instance.id).await.unwrap().name,
+		"Second Name"
+	);
+}
+
+#[tokio::test]
+async fn case_only_rename_preserves_folder_and_database_identity() {
+	let (root, engine) = engine().await;
+	let original = engine
+		.create_instance(create("Survival Case", Loader::Vanilla))
+		.await
+		.unwrap();
+	tokio::fs::write(Path::new(&original.directory).join("options.txt"), b"data")
+		.await
+		.unwrap();
+	let renamed = engine
+		.edit_instance(&original.id, create("survival case", Loader::Vanilla))
+		.await
+		.unwrap();
+	assert_eq!(renamed.id, original.id);
+	assert!(
+		root.path()
+			.join("instances/survival case/.minecraft")
+			.is_dir()
+	);
+	assert_eq!(
+		tokio::fs::read(Path::new(&renamed.directory).join("options.txt"))
+			.await
+			.unwrap(),
+		b"data"
+	);
+	assert_eq!(
+		engine.instance(&original.id).await.unwrap().name,
+		"survival case"
+	);
+}
+
+#[tokio::test]
+async fn instance_names_reject_windows_reserved_and_colliding_names() {
+	let (_root, engine) = engine().await;
+	for name in [
+		"CON",
+		"con.txt",
+		"LPT1",
+		"COM9.log",
+		"COM¹",
+		"CONIN$",
+		"bad/name",
+		"bad\\name",
+		"bad:name",
+		"trailing.",
+	] {
+		assert!(
+			engine
+				.create_instance(create(name, Loader::Vanilla))
+				.await
+				.is_err(),
+			"{name}"
+		);
+	}
+	let original = engine
+		.create_instance(create("Survival", Loader::Vanilla))
+		.await
+		.unwrap();
+	assert!(
+		engine
+			.create_instance(create("survival", Loader::Vanilla))
+			.await
+			.is_err()
+	);
+	assert!(
+		engine
+			.edit_instance(&original.id, create("CON", Loader::Vanilla))
+			.await
+			.is_err()
+	);
+	assert_eq!(
+		engine.instance(&original.id).await.unwrap().name,
+		"Survival"
+	);
+}
+
+#[test]
+fn archive_paths_reject_windows_backslash_traversal() {
+	for path in [
+		"..\\outside.txt",
+		"mods\\..\\outside.jar",
+		"mods\\sodium.jar",
+		"mods/CON.txt",
+		"mods/LPT1.jar",
+	] {
+		assert!(crate::files::safe_relative(path).is_err(), "{path}");
+	}
+	assert_eq!(
+		crate::files::safe_relative("mods/sodium.jar").unwrap(),
+		PathBuf::from("mods/sodium.jar")
+	);
+}
+
+#[tokio::test]
+async fn rename_migrates_legacy_uuid_folder_without_losing_world() {
+	let (root, engine) = engine().await;
+	let instance = engine
+		.create_instance(create("Legacy", Loader::Vanilla))
+		.await
+		.unwrap();
+	let old_folder = root.path().join("instances").join(&instance.id);
+	tokio::fs::rename(
+		Path::new(&instance.directory),
+		root.path().join("legacy-game"),
+	)
+	.await
+	.unwrap();
+	tokio::fs::remove_dir_all(root.path().join("instances/Legacy"))
+		.await
+		.unwrap();
+	tokio::fs::rename(root.path().join("legacy-game"), &old_folder)
+		.await
+		.unwrap();
+	tokio::fs::write(old_folder.join("options.txt"), b"keep me")
+		.await
+		.unwrap();
+	let mut legacy = instance.clone();
+	legacy.directory = old_folder.to_string_lossy().into_owned();
+	engine.save_instance(&legacy).await.unwrap();
+	let reopened = Engine::open(root.path().into(), engine.pool.clone())
+		.await
+		.unwrap();
+	let migrated = reopened
+		.edit_instance(&legacy.id, create("Migrated", Loader::Vanilla))
+		.await
+		.unwrap();
+	assert_eq!(
+		tokio::fs::read(Path::new(&migrated.directory).join("options.txt"))
+			.await
+			.unwrap(),
+		b"keep me"
+	);
+	assert!(
+		root.path()
+			.join("instances/Migrated/instance.json")
+			.is_file()
+	);
+	assert!(!old_folder.exists());
+}
+
+#[tokio::test]
+async fn interrupted_rename_recovers_database_path_and_metadata() {
+	let (root, engine) = engine().await;
+	let instance = engine
+		.create_instance(create("Before Crash", Loader::Vanilla))
+		.await
+		.unwrap();
+	let old_folder = root.path().join("instances/Before Crash");
+	let new_folder = root.path().join("instances/After Crash");
+	tokio::fs::write(
+		Path::new(&instance.directory).join("options.txt"),
+		b"keep me",
+	)
+	.await
+	.unwrap();
+	let journals = root.path().join("instance-renames");
+	tokio::fs::create_dir_all(&journals).await.unwrap();
+	let journal = json!({"id": instance.id, "old_directory": instance.directory, "new_directory": new_folder.join(".minecraft"), "new_name": "After Crash"});
+	tokio::fs::write(
+		journals.join(format!("{}.json", instance.id)),
+		serde_json::to_vec(&journal).unwrap(),
+	)
+	.await
+	.unwrap();
+	tokio::fs::rename(old_folder, &new_folder).await.unwrap();
+	let reopened = Engine::open(root.path().into(), engine.pool.clone())
+		.await
+		.unwrap();
+	let recovered = reopened.instance(&instance.id).await.unwrap();
+	assert_eq!(recovered.name, "After Crash");
+	assert_eq!(
+		tokio::fs::read(Path::new(&recovered.directory).join("options.txt"))
+			.await
+			.unwrap(),
+		b"keep me"
+	);
+	assert!(!journals.join(format!("{}.json", instance.id)).exists());
+	let metadata: Value = serde_json::from_slice(
+		&tokio::fs::read(new_folder.join("instance.json"))
+			.await
+			.unwrap(),
+	)
+	.unwrap();
+	assert_eq!(metadata["name"], "After Crash");
+}
+
+#[tokio::test]
+async fn interrupted_case_only_rename_recovers_staging_folder() {
+	let (root, engine) = engine().await;
+	let instance = engine
+		.create_instance(create("Case Before", Loader::Vanilla))
+		.await
+		.unwrap();
+	let journals = root.path().join("instance-renames");
+	tokio::fs::create_dir_all(&journals).await.unwrap();
+	let target = root.path().join("instances/case before/.minecraft");
+	let journal = json!({"id": instance.id, "old_directory": instance.directory, "new_directory": target, "new_name": "case before"});
+	tokio::fs::write(
+		journals.join(format!("{}.json", instance.id)),
+		serde_json::to_vec(&journal).unwrap(),
+	)
+	.await
+	.unwrap();
+	tokio::fs::rename(
+		root.path().join("instances/Case Before"),
+		root.path()
+			.join("instances")
+			.join(format!(".rename-{}", instance.id)),
+	)
+	.await
+	.unwrap();
+	let reopened = Engine::open(root.path().into(), engine.pool.clone())
+		.await
+		.unwrap();
+	let recovered = reopened.instance(&instance.id).await.unwrap();
+	assert_eq!(recovered.name, "case before");
+	assert_eq!(Path::new(&recovered.directory), target);
+	assert!(!journals.join(format!("{}.json", instance.id)).exists());
+}
+
+#[tokio::test]
 async fn pack_window_override_persists_and_rejects_incomplete_dimensions() {
 	let (_directory, engine) = engine().await;
 	let mut request = create("Window override", Loader::Vanilla);

@@ -13,7 +13,11 @@ pub use download::{DownloadManager, Operation};
 pub use models::*;
 use sqlx::SqlitePool;
 pub use statistics::AccountStatistics;
-use std::{path::PathBuf, sync::Arc};
+use std::{
+	collections::HashMap,
+	path::PathBuf,
+	sync::{Arc, RwLock},
+};
 use tokio::sync::Mutex;
 
 #[derive(thiserror::Error, Debug)]
@@ -60,6 +64,7 @@ pub struct Engine {
 	pub(crate) mutation: Mutex<()>,
 	pub(crate) running: Mutex<std::collections::HashMap<String, GameProcess>>,
 	pub(crate) providers: Mutex<ManifestProviders>,
+	pub(crate) instance_paths: RwLock<HashMap<String, PathBuf>>,
 }
 impl Engine {
 	pub async fn open(root: PathBuf, pool: SqlitePool) -> Result<Arc<Self>> {
@@ -71,6 +76,9 @@ impl Engine {
 		parallelism: usize,
 	) -> Result<Arc<Self>> {
 		tokio::fs::create_dir_all(root.join("instances")).await?;
+		if files::unsafe_link(&root.join("instances")) {
+			return Err(Error::Invalid("linked instances root".into()));
+		}
 		let mut tx = pool.begin().await?;
 		sqlx::query(
 			"CREATE TABLE IF NOT EXISTS launcher_instances (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
@@ -102,6 +110,20 @@ impl Engine {
 				.await?;
 		}
 		tx.commit().await?;
+		instances::recover_rename_journals(&root, &pool).await?;
+		let rows: Vec<(String, String)> = sqlx::query_as("SELECT id, data FROM launcher_instances")
+			.fetch_all(&pool)
+			.await?;
+		let mut instance_paths = HashMap::new();
+		for (id, data) in rows {
+			let instance: Instance = serde_json::from_str(&data)?;
+			if id != instance.id {
+				return Err(Error::Invalid("instance identity mismatch".into()));
+			}
+			let path = PathBuf::from(&instance.directory);
+			files::validate_instance_directory(&root, &id, &path)?;
+			instance_paths.insert(id, path);
+		}
 		let providers_path = root.join("manifest-providers.json");
 		let providers = match tokio::fs::read(providers_path).await {
 			Ok(bytes) => serde_json::from_slice(&bytes)?,
@@ -115,6 +137,7 @@ impl Engine {
 			mutation: Mutex::new(()),
 			running: Mutex::new(std::collections::HashMap::new()),
 			providers: Mutex::new(providers),
+			instance_paths: RwLock::new(instance_paths),
 		});
 		engine.recover().await?;
 		let weak = Arc::downgrade(&engine);
