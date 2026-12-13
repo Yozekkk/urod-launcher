@@ -928,7 +928,9 @@ impl Engine {
 		} else {
 			text.split_once('\n').map_or("", |(_, rest)| rest)
 		};
-		Ok(sanitize_game_log(&readable_game_log(text)))
+		Ok(crate::diagnostics::redact(&sanitize_game_log(
+			&readable_game_log(text),
+		)))
 	}
 	pub async fn prepare_ely_runtime(&self, op: &Operation) -> Result<String> {
 		let release: serde_json::Value = self
@@ -1274,7 +1276,8 @@ fn capture_log<R: tokio::io::AsyncRead + Unpin + Send + 'static>(
 			match reader.read_line(&mut line).await {
 				Ok(0) | Err(_) => break,
 				Ok(_) => {
-					let safe = redact_identity_token(&line, token.as_str());
+					let safe =
+						crate::diagnostics::redact(&redact_identity_token(&line, token.as_str()));
 					if file.write_all(safe.as_bytes()).await.is_err() {
 						break;
 					}

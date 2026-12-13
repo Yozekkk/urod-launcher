@@ -1,0 +1,2998 @@
+{
+	"schema_version": 1,
+	"width": 212,
+	"rows": [
+		[
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "          ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▄▄▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄█▀▀██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄▀▀▀██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "            ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "                ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄▄▄▄▄▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "                 ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄▄▄▄▄▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄▀▀▀████",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄█▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄▀▀▀████",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▄▄▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			}
+		],
+		[
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄█▀",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄███",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▓▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "             ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄█▀▀▀█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄█▀",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄█▀▀▀█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀███",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀███",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄███",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			}
+		],
+		[
+			{
+				"text": " ▄",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "░▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "    ▄",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒░▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "            ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "░▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "    ▄",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "░▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "██",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "██",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "░▒▓▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			}
+		],
+		[
+			{
+				"text": "▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▓▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "    ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "    ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "        ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "               ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "  ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "    ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░ ",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░ ",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#FFFFFF"
+			},
+			{
+				"text": "▓▓",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			}
+		],
+		[
+			{
+				"text": "▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "    ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "   ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "       ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "               ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "  ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "    ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "    ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▄▄▄▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "■",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "       ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#FFFFFF",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			}
+		],
+		[
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "█        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "███",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▀▀▀▄▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "███",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "███",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▄▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "        ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "█        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "███",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌             ▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▐█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░▒▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▐",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌ ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "            ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "░",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▀▀▀▄▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			}
+		],
+		[
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "█▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "█▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "█▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "█▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▀▀▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			}
+		],
+		[
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█▄",
+				"fg": "#555555"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#555555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐█",
+				"fg": "#555555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#555555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#555555"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█▄",
+				"fg": "#555555"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐▌",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#555555"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555",
+				"bg": "#AAAAAA"
+			},
+			{
+				"text": "▌       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#555555"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▄",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#555555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			}
+		],
+		[
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█▀",
+				"fg": "#555555"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄████",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▄",
+				"fg": "#555555"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄████",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄████",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄██",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#555555"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█▀",
+				"fg": "#555555"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄████",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#555555"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#555555"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#555555"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▓",
+				"fg": "#555555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▌",
+				"fg": "#FF5555"
+			}
+		],
+		[
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█▄▄▄████▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█▄▄▄████▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▄▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄████▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "          ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█▄▄▄▄████",
+				"fg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AA0000",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "█▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀█▄▄▄████▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "        ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▄▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄▄█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▄▄",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "   ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▄▄▄█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "     ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▐",
+				"fg": "#555555"
+			},
+			{
+				"text": "      ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "█",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "░▒▓░",
+				"fg": "#FF5555",
+				"bg": "#AA0000"
+			},
+			{
+				"text": " ",
+				"fg": "#AAAAAA"
+			}
+		],
+		[
+			{
+				"text": "    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▀▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "                    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "       ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▀▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "            ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▀▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "                 ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▀▀▀▀▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "                ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▀▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "                    ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "         ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▀▀▀▀▀▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "                          ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▀▀▀▀▀▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "                ",
+				"fg": "#AAAAAA"
+			},
+			{
+				"text": "▀▀▀",
+				"fg": "#AA0000"
+			},
+			{
+				"text": "  ",
+				"fg": "#AAAAAA"
+			}
+		]
+	],
+	"compact": [
+		" _   _ ____   ___  ____  ",
+		"| | | |  _ \\ / _ \\|  _ \\ ",
+		"| | | | |_) | | | | | | | |",
+		"| |_| |  _ <| |_| | |_| |",
+		" \\___/|_| \\_\\___/|____/  LAUNCHER"
+	]
+}

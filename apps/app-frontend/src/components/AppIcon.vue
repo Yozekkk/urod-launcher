@@ -18,6 +18,8 @@ const paths: Record<string, string> = {
 	moon: 'M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10',
 	folder: 'M3 5h6l2 2h10v13H3Z',
 	info: 'M12 16v-4 M12 8h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+	wrench:
+		'M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18a2 2 0 0 0 3 3l5.3-5.3a5 5 0 0 0 6.4-6.4L14 12l-2-2 2.7-3.7Z',
 }
 </script>
 <template>

@@ -21,6 +21,7 @@ async-trait = "0.1"
 jiff = { version = "0.2.37", default-features = false, features = ["std", "serde"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 regex = "1"
+tracing = "0.1"
 zeroize = "1"
 daedalus = { path = "upstream/daedalus" }
 modrinth-content-management = { path = "upstream/modrinth-content-management" }

@@ -291,10 +291,37 @@ impl DownloadManager {
 					.insert(host.into(), client.clone());
 				client
 			};
+			let started = std::time::Instant::now();
 			let response = if let Some(body) = body {
-				client.post(url.clone()).json(body).send().await?
+				client.post(url.clone()).json(body).send().await
 			} else {
-				client.get(url.clone()).send().await?
+				client.get(url.clone()).send().await
+			};
+			let response = match response {
+				Ok(response) => {
+					let status = response.status();
+					if status.is_client_error() || status.is_server_error() {
+						tracing::warn!(
+							"HTTPS request returned status {} after {} ms",
+							status.as_u16(),
+							started.elapsed().as_millis()
+						);
+					} else {
+						tracing::debug!(
+							"HTTPS request returned status {} after {} ms",
+							status.as_u16(),
+							started.elapsed().as_millis()
+						);
+					}
+					response
+				}
+				Err(error) => {
+					tracing::warn!(
+						"HTTPS request failed before response after {} ms",
+						started.elapsed().as_millis()
+					);
+					return Err(error.into());
+				}
 			};
 			if response.status().is_redirection() {
 				if body.is_some() {

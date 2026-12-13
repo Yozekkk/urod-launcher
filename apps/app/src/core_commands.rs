@@ -8,6 +8,7 @@ use tauri::Emitter;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use urod_app_lib::{GameIdentity, GameSession};
+use urod_launcher::diagnostics;
 use urod_launcher_core::{
 	ContentInstall, ContentUpdate, CreateInstance, EditionAvailability, Engine, GameVersion,
 	InstalledContent, Instance, LaunchIdentity, Loader, LoaderVersion, Operation, Progress,
@@ -48,9 +49,37 @@ where
 {
 	let operation = engine.begin(kind, instance);
 	let id = operation.id();
+	let kind = kind.to_owned();
+	let started = std::time::Instant::now();
+	if let Some(hub) = diagnostics::hub() {
+		hub.emit(
+			"INFO",
+			"backend",
+			"operation_started",
+			&format!("{} operation started", kind),
+			None,
+		);
+	}
 	let _ = app.emit_to("main", "core-progress", operation.snapshot());
 	tauri::async_runtime::spawn(async move {
 		let result = action(engine, operation.clone()).await;
+		if let Some(hub) = diagnostics::hub() {
+			hub.emit(
+				if result.is_ok() { "SUCCESS" } else { "ERROR" },
+				"backend",
+				"operation_finished",
+				&format!(
+					"{} operation {}",
+					kind,
+					if result.is_ok() {
+						"completed"
+					} else {
+						"failed"
+					}
+				),
+				Some(started.elapsed().as_millis() as u64),
+			);
+		}
 		operation.finish(&result);
 		let _ = app.emit_to("main", "core-progress", operation.snapshot());
 	});
@@ -121,11 +150,26 @@ pub async fn core_create_instance(
 	state: tauri::State<'_, AppState>,
 	request: CreateInstance,
 ) -> Result<Instance> {
-	engine(&window, &state)
+	let started = std::time::Instant::now();
+	let result = engine(&window, &state)
 		.await?
 		.create_instance(request)
 		.await
-		.map_err(core_error)
+		.map_err(core_error);
+	if let Some(hub) = diagnostics::hub() {
+		hub.emit(
+			if result.is_ok() { "SUCCESS" } else { "ERROR" },
+			"filesystem",
+			"instance_create",
+			if result.is_ok() {
+				"Game instance created"
+			} else {
+				"Game instance creation failed"
+			},
+			Some(started.elapsed().as_millis() as u64),
+		);
+	}
+	result
 }
 #[tauri::command]
 pub async fn core_edit_instance(
@@ -386,6 +430,16 @@ pub async fn core_launch(
 	state: tauri::State<'_, AppState>,
 	instance_id: String,
 ) -> Result<RunningGame> {
+	let started = std::time::Instant::now();
+	if let Some(hub) = diagnostics::hub() {
+		hub.emit(
+			"INFO",
+			"minecraft",
+			"launch_started",
+			"Minecraft launch requested",
+			None,
+		);
+	}
 	let e = engine(&window, &state).await?;
 	let _gate = state
 		.login
@@ -452,6 +506,7 @@ pub async fn core_launch(
 				for progress in e.jobs() {
 					let _ = app.emit_to("main", "core-progress", progress);
 				}
+				if let Some(hub) = diagnostics::hub() { hub.emit(if result.is_ok() { "SUCCESS" } else { "ERROR" }, "minecraft", "launch_finished", if result.is_ok() { "Minecraft process started" } else { "Minecraft launch failed" }, Some(started.elapsed().as_millis() as u64)); }
 				return result.map_err(core_error);
 			}
 			_ = tick.tick() => {

@@ -6,6 +6,7 @@
 	],
 	"permissions": [
 		"core:default",
+		"clipboard-manager:allow-write-text",
 		"autostart:allow-is-enabled",
 		"autostart:allow-enable",
 		"autostart:allow-disable"

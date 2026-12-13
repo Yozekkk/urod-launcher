@@ -23,6 +23,7 @@ use storage::{Result, Snapshot, Store};
 use tauri::{Emitter, Manager};
 use tokio::sync::{Mutex, OnceCell};
 use urod_app_lib::{AuthEngine, ElyAuthEngine};
+use urod_launcher::diagnostics;
 use urod_launcher_core::Engine;
 
 #[cfg(windows)]
@@ -107,21 +108,51 @@ impl AppState {
 	async fn engine(&self) -> Result<Arc<Engine>> {
 		self.engine
 			.get_or_try_init(|| async {
+				let started = std::time::Instant::now();
 				let store = self.store().await?;
 				let parallelism = store.snapshot().await?.settings.download_parallelism as usize;
-				Engine::open_with_download_parallelism(
+				let engine = Engine::open_with_download_parallelism(
 					store.game_directory().await?,
 					store.pool.clone(),
 					parallelism,
 				)
 				.await
-				.map_err(core_commands::core_error)
+				.map_err(core_commands::core_error)?;
+				if let Some(hub) = diagnostics::hub() {
+					hub.emit(
+						"SUCCESS",
+						"backend",
+						"engine_ready",
+						"Minecraft engine initialized",
+						Some(started.elapsed().as_millis() as u64),
+					);
+				}
+				Ok(engine)
 			})
 			.await
 			.cloned()
 	}
 	async fn store(&self) -> Result<&Store> {
-		self.store.get_or_try_init(Store::new).await
+		self.store
+			.get_or_try_init(|| async {
+				let started = std::time::Instant::now();
+				let result = Store::new().await;
+				if let Some(hub) = diagnostics::hub() {
+					hub.emit(
+						if result.is_ok() { "SUCCESS" } else { "ERROR" },
+						"backend",
+						"storage_init",
+						if result.is_ok() {
+							"Launcher storage initialized"
+						} else {
+							"Launcher storage initialization failed"
+						},
+						Some(started.elapsed().as_millis() as u64),
+					);
+				}
+				result
+			})
+			.await
 	}
 }
 fn local(window: &tauri::WebviewWindow) -> Result<()> {
@@ -167,6 +198,102 @@ async fn snapshot(
 	state.store().await?.snapshot().await
 }
 #[tauri::command]
+fn diagnostic_events(
+	window: tauri::WebviewWindow,
+	since: u64,
+) -> Result<Vec<diagnostics::DiagnosticEvent>> {
+	local(&window)?;
+	Ok(diagnostics::hub()
+		.map(|hub| hub.since(since))
+		.unwrap_or_default())
+}
+#[tauri::command]
+fn diagnostic_event(
+	window: tauri::WebviewWindow,
+	code: String,
+	duration_ms: Option<u64>,
+) -> Result<()> {
+	local(&window)?;
+	let (level, message) = match code.as_str() {
+		"frontend_started" => ("INFO", "Frontend started"),
+		"frontend_ready" => ("SUCCESS", "Frontend initialized"),
+		"frontend_error" => (
+			"ERROR",
+			"Frontend operation failed; details remain in the interface",
+		),
+		"network_online" => ("SUCCESS", "Browser network connection is online"),
+		"network_offline" => ("WARN", "Browser network connection is offline"),
+		"view_changed" => ("DEBUG", "Frontend view changed"),
+		_ => return Err("Unsupported diagnostic event".into()),
+	};
+	if let Some(hub) = diagnostics::hub() {
+		hub.emit(
+			level,
+			"frontend",
+			&code,
+			message,
+			duration_ms.filter(|value| *value <= 600_000),
+		);
+	}
+	Ok(())
+}
+#[tauri::command]
+async fn diagnostic_report(window: tauri::WebviewWindow) -> Result<serde_json::Value> {
+	local(&window)?;
+	Ok(diagnostics::report().await)
+}
+#[tauri::command]
+async fn diagnostic_export(
+	window: tauri::WebviewWindow,
+	app: tauri::AppHandle,
+) -> Result<Option<String>> {
+	use tauri_plugin_dialog::DialogExt;
+	local(&window)?;
+	let report = diagnostics::report().await;
+	let destination = tauri::async_runtime::spawn_blocking(move || {
+		app.dialog()
+			.file()
+			.set_file_name("urodlauncher-diagnostic.json")
+			.add_filter("JSON", &["json"])
+			.blocking_save_file()
+	})
+	.await
+	.map_err(|_| "Не удалось открыть диалог сохранения".to_string())?;
+	let Some(path) = destination.and_then(|path| path.into_path().ok()) else {
+		return Ok(None);
+	};
+	let data =
+		serde_json::to_vec_pretty(&report).map_err(|_| "Не удалось создать отчёт".to_string())?;
+	tokio::fs::write(&path, data)
+		.await
+		.map_err(|_| "Не удалось сохранить отчёт".to_string())?;
+	Ok(Some("Диагностический отчёт сохранён".into()))
+}
+#[tauri::command]
+async fn diagnostic_export_logs(
+	window: tauri::WebviewWindow,
+	app: tauri::AppHandle,
+) -> Result<Option<String>> {
+	use tauri_plugin_dialog::DialogExt;
+	local(&window)?;
+	let destination = tauri::async_runtime::spawn_blocking(move || {
+		app.dialog()
+			.file()
+			.set_file_name("urodlauncher-events.log")
+			.add_filter("Log", &["log"])
+			.blocking_save_file()
+	})
+	.await
+	.map_err(|_| "Не удалось открыть диалог сохранения".to_string())?;
+	let Some(path) = destination.and_then(|path| path.into_path().ok()) else {
+		return Ok(None);
+	};
+	tokio::fs::write(&path, diagnostics::formatted_logs(1000))
+		.await
+		.map_err(|_| "Не удалось сохранить журнал".to_string())?;
+	Ok(Some("Журнал сохранён".into()))
+}
+#[tauri::command]
 async fn urodgame_status(window: tauri::WebviewWindow) -> Result<bool> {
 	local(&window)?;
 	let check = async {
@@ -191,11 +318,22 @@ fn restart_launcher(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Resu
 	Ok(())
 }
 fn main() {
-	tracing_subscriber::fmt()
-		.with_max_level(tracing::Level::WARN)
-		.init();
+	let _ = diagnostics::initialize();
 	if let Err(error) = run() {
-		eprintln!("UrodLauncher: {error}");
+		if let Some(hub) = diagnostics::hub() {
+			hub.emit(
+				"FATAL",
+				"launcher",
+				"startup_failure",
+				&format!("Launcher could not start: {error}"),
+				None,
+			);
+			hub.flush();
+		}
+		eprintln!(
+			"UrodLauncher: {}",
+			urod_launcher_core::diagnostics::redact(&error.to_string())
+		);
 		std::process::exit(1);
 	}
 }
@@ -252,6 +390,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		}))
 		.plugin(tauri_plugin_deep_link::init())
 		.plugin(tauri_plugin_dialog::init())
+		.plugin(tauri_plugin_clipboard_manager::init())
 		.plugin(tauri_plugin_opener::init())
 		.plugin(tauri_plugin_updater::Builder::new().build())
 		.plugin(
@@ -281,6 +420,16 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 				.build(),
 		)
 		.setup(|app| {
+			diagnostics::session_start()?;
+			if let Some(hub) = diagnostics::hub() {
+				hub.emit(
+					"SUCCESS",
+					"backend",
+					"tauri_ready",
+					"Native shell initialized",
+					None,
+				);
+			}
 			use tauri_plugin_deep_link::DeepLinkExt;
 			#[cfg(target_os = "linux")]
 			app.deep_link().register_all()?;
@@ -326,6 +475,11 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		skin_commands::skin_library_reset,
 		urodgame_status,
 		restart_launcher,
+		diagnostic_events,
+		diagnostic_event,
+		diagnostic_report,
+		diagnostic_export,
+		diagnostic_export_logs,
 		account_commands::microsoft_login,
 		core_commands::ely_login,
 		core_commands::core_instances,
@@ -405,6 +559,11 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		skin_commands::skin_library_reset,
 		urodgame_status,
 		restart_launcher,
+		diagnostic_events,
+		diagnostic_event,
+		diagnostic_report,
+		diagnostic_export,
+		diagnostic_export_logs,
 		account_commands::microsoft_login,
 		core_commands::ely_login,
 		core_commands::core_instances,
@@ -455,7 +614,11 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		launcher_updates::launcher_install_update,
 		account_commands::cancel_login
 	]);
-	builder.run(tauri::generate_context!())?;
+	builder.build(tauri::generate_context!())?.run(|_, event| {
+		if let tauri::RunEvent::Exit = event {
+			diagnostics::shutdown();
+		}
+	});
 	Ok(())
 }
 

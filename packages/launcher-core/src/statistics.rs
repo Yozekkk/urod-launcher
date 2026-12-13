@@ -67,9 +67,23 @@ impl Engine {
 		let mut running = self.running.lock().await;
 		let mut ended = Vec::new();
 		for (id, process) in running.iter_mut() {
-			let finished = process.child.try_wait()?.is_some();
+			let status = process.child.try_wait()?;
+			let finished = status.is_some();
 			process.session.checkpoint(&self.pool, finished).await?;
 			if finished {
+				if let Some(status) = status {
+					if status.success() {
+						tracing::info!(
+							"Minecraft process finished with exit code {:?}",
+							status.code()
+						);
+					} else {
+						tracing::error!(
+							"Minecraft process exited abnormally with exit code {:?}",
+							status.code()
+						);
+					}
+				}
 				ended.push(id.clone());
 			}
 		}

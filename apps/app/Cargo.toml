@@ -5,11 +5,19 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Official Urod Minecraft launcher"
+default-run = "UrodLauncherApp"
+[[bin]]
+name = "UrodLauncherApp"
+path = "src/main.rs"
+[[bin]]
+name = "urodlauncher"
+path = "src/bin/urodlauncher.rs"
 [dependencies]
 scraper = "0.24"
 urod-app-lib = { path = "../../packages/app-lib" }
 urod-launcher-core = { path = "../../packages/launcher-core" }
 tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2.5.0"
 tauri-plugin-opener = "2"
 zeroize = "1"
 tauri = { version = "2.11.5", features = [] }
@@ -51,3 +59,5 @@ minisign-verify = "0.2.5"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"

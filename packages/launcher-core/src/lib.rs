@@ -1,5 +1,6 @@
 //! Transactional Urod installation engine, adapted from the upstream desktop backend.
 mod content;
+pub mod diagnostics;
 mod download;
 mod editions;
 mod files;

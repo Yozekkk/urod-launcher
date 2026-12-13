@@ -15,6 +15,8 @@ import { getVersion } from '@tauri-apps/api/app'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart'
 import AppIcon from './components/AppIcon.vue'
+import AsciiBanner from './components/AsciiBanner.vue'
+import DebugConsole from './components/DebugConsole.vue'
 import AppNavbar from './components/AppNavbar.vue'
 import JavaRuntimeDialog from './components/JavaRuntimeDialog.vue'
 import FigmaGlobalSettings from './components/FigmaGlobalSettings.vue'
@@ -57,6 +59,7 @@ const navigation = computed<{ id: Page; label: string; icon: string }[]>(() =>
 			],
 )
 const page = ref<Page>('library')
+const debugOpen = ref(false)
 async function createFromSidebar() {
 	setPage('library')
 	await nextTick()
@@ -159,6 +162,12 @@ configureEditionInstaller(async ({ editionId }) => {
 	return true
 })
 const error = ref('')
+watch(error, (value) => {
+	if (value) void invoke('diagnostic_event', { code: 'frontend_error' }).catch(() => {})
+})
+watch(page, () => {
+	void invoke('diagnostic_event', { code: 'view_changed' }).catch(() => {})
+})
 const notice = ref('')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 watch(notice, (value) => {
@@ -246,6 +255,9 @@ function setPage(value: Page) {
 }
 function connectivity() {
 	online.value = navigator.onLine
+	void invoke('diagnostic_event', {
+		code: online.value ? 'network_online' : 'network_offline',
+	}).catch(() => {})
 	if (online.value)
 		for (const account of snapshot.value?.accounts || [])
 			if (skins[account.uuid]?.status === 'network_error') void loadSkin(account, true)
@@ -291,11 +303,16 @@ function applySnapshot(result: Snapshot) {
 	for (const account of result.accounts) void loadSkin(account)
 }
 async function initialize() {
+	const started = performance.now()
 	loading.value = true
 	error.value = ''
 	try {
 		const result = await invoke<Snapshot>('snapshot')
 		applySnapshot(result)
+		void invoke('diagnostic_event', {
+			code: 'frontend_ready',
+			durationMs: Math.round(performance.now() - started),
+		}).catch(() => {})
 		if (result.settings.auto_updates)
 			void launcherUpdates.check(result.settings.release_channel || 'stable')
 	} catch (reason) {
@@ -469,6 +486,7 @@ async function restart() {
 }
 
 onMounted(() => {
+	void invoke('diagnostic_event', { code: 'frontend_started' }).catch(() => {})
 	window.history.replaceState(null, '', '#/library')
 	updateRoute()
 	packLogTimer = setInterval(() => {
@@ -1207,6 +1225,7 @@ onUnmounted(() => {
 					</button>
 				</div>
 				<div class="figma-pack-log-lines" role="log" aria-label="Журнал сборки">
+					<AsciiBanner :version="version" mode="Minecraft" compact />
 					<p v-if="packLogError" role="alert">{{ packLogError }}</p>
 					<p v-for="(line, index) in visiblePackLogLines" :key="index">&gt; {{ line.text }}</p>
 					<p v-if="!packLogError && !visiblePackLogLines.length">&gt;_консоль</p>
@@ -1444,5 +1463,14 @@ onUnmounted(() => {
 			</p>
 		</dialog>
 		<ElyLoginDialog ref="elyLoginDialog" @saved="applySnapshot" @busy="authenticating = $event" />
+		<button
+			class="debug-console-trigger"
+			aria-label="Открыть Debug Console"
+			title="Debug Console"
+			@click="debugOpen = true"
+		>
+			<AppIcon name="wrench" :size="18" />
+		</button>
+		<DebugConsole v-if="debugOpen" :version="version" @close="debugOpen = false" />
 	</div>
 </template>
