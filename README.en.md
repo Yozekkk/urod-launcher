@@ -19,6 +19,7 @@ For Windows 10/11 **x64**, start with **[UrodLauncher-Setup-2.2.5.exe](https://g
 | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | [NSIS EXE](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-Setup-2.2.5.exe) | Installs for the current user and adds a Start Menu shortcut.  |
 | [MSI x64](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5-x64.msi)    | Installs for all users; administrator privileges are required. |
+| [Standalone EXE](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5.exe) | Portable GUI; use the ZIP for CLI. |
 | [Standalone ZIP](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5-standalone.zip) | Portable GUI and CLI with license notices. |
 | [All release files](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.5-pre-release)                          | Additional artifacts and source from the matching tag.         |
 | [SHA256SUMS.txt](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/SHA256SUMS.txt)         | Checksums of the published files.                              |
@@ -46,6 +47,12 @@ Close the launcher, run the EXE installer, then open **UrodLauncher** from the S
 - **Gallery and news:** screenshots from instances, the YrodNews feed, article links and refresh.
 - **Settings:** Java, memory and instance options, persisted across restarts.
 - **Accounts and statistics:** multiple profiles, locally observed game time and launch history. Live Microsoft/Ely.by sign-in requires separate owner verification.
+
+### Actual Windows 2.2.5 interface
+
+<p align="center"><img src="docs/screenshots/windows-2.2.5/debug-and-main.png" alt="Separate Debug Console alongside UrodLauncher 2.2.5" width="1000"></p>
+
+[Fixer, JSON export and game log screenshots](docs/RELEASE_NOTES_2.2.5.md#снимки-работающей-версии) were captured from the running installed version.
 
 ### Actual Windows 2.0.1 interface
 

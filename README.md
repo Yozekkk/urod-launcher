@@ -19,6 +19,7 @@ UrodLauncher — открытый Minecraft-лаунчер на Rust, Tauri 2 и
 | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | [NSIS EXE](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-Setup-2.2.5.exe) | Обычная установка для текущего пользователя, ярлык в меню «Пуск». |
 | [MSI x64](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5-x64.msi)    | Установка для всех пользователей; нужны права администратора.     |
+| [Standalone EXE](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5.exe) | Портативный GUI; для CLI используйте ZIP. |
 | [Standalone ZIP](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5-standalone.zip) | Портативный GUI и CLI с лицензиями. |
 | [Все файлы выпуска](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.5-pre-release)                          | Дополнительные артефакты и исходники соответствующего тега.       |
 | [SHA256SUMS.txt](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/SHA256SUMS.txt)         | Контрольные суммы опубликованных файлов.                          |
@@ -46,6 +47,12 @@ UrodLauncher — открытый Minecraft-лаунчер на Rust, Tauri 2 и
 - **Галерея и новости:** скриншоты из сборок, лента YrodNews, открытие публикаций и обновление новостей.
 - **Настройки:** Java, память и параметры сборок; сохранение после перезапуска.
 - **Аккаунты и статистика:** несколько профилей, локальное время игровых процессов и история запусков. Live-вход Microsoft/Ely.by требует отдельной проверки владельцем аккаунта.
+
+### Настоящий интерфейс Windows 2.2.5
+
+<p align="center"><img src="docs/screenshots/windows-2.2.5/debug-and-main.png" alt="Отдельная Debug Console рядом с лаунчером 2.2.5" width="1000"></p>
+
+[Fixer, экспорт JSON и игровой журнал](docs/RELEASE_NOTES_2.2.5.md#снимки-работающей-версии) сняты с работающей установленной версии.
 
 ### Настоящий интерфейс Windows 2.0.1
 
