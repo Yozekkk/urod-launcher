@@ -13,7 +13,7 @@ sha256sums=()
 
 package() {
   local root="${startdir}/../.."
-  install -Dm755 "${root}/target/release/UrodLauncher" "${pkgdir}/usr/bin/urod-launcher"
+  install -Dm755 "${root}/target/release/UrodLauncherApp" "${pkgdir}/usr/bin/urod-launcher"
   install -Dm644 "${root}/packaging/arch/urod-launcher.desktop" "${pkgdir}/usr/share/applications/urod-launcher.desktop"
   install -Dm644 "${root}/apps/app/icons/256x256.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/urod-launcher.png"
   install -Dm644 "${root}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
