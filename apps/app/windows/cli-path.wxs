@@ -3,7 +3,7 @@
 	<Fragment>
 		<DirectoryRef Id="INSTALLDIR">
 			<Component Id="UrodCliPath" Guid="D0E3353D-1334-4520-893C-D82D95E77C8F" Win64="yes">
-				<Environment Id="UrodCliSystemPath" Name="PATH" Value="[INSTALLDIR]" Action="set" Part="last" Permanent="no" System="yes" />
+				<Environment Id="UrodCliSystemPath" Name="PATH" Value="[INSTALLDIR]" Action="set" Part="first" Permanent="no" System="yes" />
 				<RegistryValue Root="HKLM" Key="Software\UrodLauncher" Name="CliPath" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
 			</Component>
 		</DirectoryRef>

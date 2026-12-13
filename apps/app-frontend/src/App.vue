@@ -495,15 +495,20 @@ function recordButtonClick(event: MouseEvent) {
 	const button = event.target.closest('button')
 	if (!button) return
 	const actions: Record<string, string> = {
-		Играть: 'play',
-		Play: 'play',
-		Остановить: 'stop',
-		Stop: 'stop',
-		'Открыть Debug Console': 'open_debug_console',
-		'Новая сборка': 'new_instance',
-		'New instance': 'new_instance',
+		играть: 'play',
+		play: 'play',
+		стоп: 'stop',
+		остановить: 'stop',
+		stop: 'stop',
+		'открыть debug console': 'open_debug_console',
+		'новая сборка': 'new_instance',
+		'new instance': 'new_instance',
 	}
-	const label = button.getAttribute('aria-label') || button.textContent?.trim() || ''
+	const label = (
+		button.getAttribute('aria-label') ||
+		button.textContent?.trim() ||
+		''
+	).toLocaleLowerCase()
 	const action = actions[label]
 	void invoke('diagnostic_event', {
 		code: 'button_clicked',

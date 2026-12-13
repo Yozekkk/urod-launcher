@@ -152,6 +152,44 @@ fn help() {
 	println!("  urodlauncher --help          Show this help");
 }
 #[cfg(windows)]
+fn updated_user_path(value: &str, directory: &str, register: bool) -> String {
+	let normalize = |segment: &str| {
+		segment
+			.trim()
+			.trim_matches('"')
+			.trim_end_matches(['\\', '/'])
+			.replace('/', "\\")
+			.to_ascii_lowercase()
+	};
+	let wanted = normalize(directory);
+	let mut entries: Vec<String> = value
+		.split(';')
+		.filter(|entry| {
+			let path = normalize(entry);
+			!path.is_empty() && path != wanted && !path.ends_with("\\urodlauncher")
+		})
+		.map(str::to_owned)
+		.collect();
+	if register {
+		entries.insert(0, directory.to_owned());
+	}
+	entries.join(";")
+}
+#[cfg(all(test, windows))]
+mod path_tests {
+	use super::updated_user_path;
+
+	#[test]
+	fn registration_prioritizes_current_launcher_and_removes_stale_entries() {
+		let path =
+			r"C:\Tools;C:\Old\UrodLauncher;C:\Users\Yozek\AppData\Local\UrodLauncher;C:\Tools";
+		assert_eq!(
+			updated_user_path(path, r"C:\Users\Yozek\AppData\Local\UrodLauncher", true),
+			r"C:\Users\Yozek\AppData\Local\UrodLauncher;C:\Tools;C:\Tools"
+		);
+	}
+}
+#[cfg(windows)]
 fn update_user_path(register: bool) -> io::Result<()> {
 	use winreg::{
 		RegKey, RegValue,
@@ -177,24 +215,7 @@ fn update_user_path(register: bool) -> io::Result<()> {
 		.take_while(|unit| *unit != 0)
 		.collect();
 	let value = String::from_utf16_lossy(&units);
-	let normalize = |segment: &str| {
-		segment
-			.trim()
-			.trim_matches('"')
-			.trim_end_matches(['\\', '/'])
-			.replace('/', "\\")
-			.to_ascii_lowercase()
-	};
-	let wanted = normalize(&directory);
-	let mut entries: Vec<String> = value
-		.split(';')
-		.filter(|entry| !entry.trim().is_empty() && normalize(entry) != wanted)
-		.map(str::to_owned)
-		.collect();
-	if register {
-		entries.push(directory);
-	}
-	let updated = entries.join(";");
+	let updated = updated_user_path(&value, &directory, register);
 	if updated != value {
 		let bytes = updated
 			.encode_utf16()

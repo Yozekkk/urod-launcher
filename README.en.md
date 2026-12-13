@@ -2,31 +2,32 @@
 <p align="center"><img src=".github/readme/banner-en.png" alt="UrodLauncher — Minecraft launcher for Gorod Urodov" width="1200"></p>
 <p align="center"><strong>Your Minecraft instances, mods and worlds in one desktop app.</strong></p>
 <p align="center">
-  <a href="https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.1-pre-release"><img src="https://img.shields.io/badge/Windows-2.0.1_Pre--Release-c12926" alt="Windows 2.0.1 Pre-Release"></a>
+  <a href="https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.5-pre-release"><img src="https://img.shields.io/badge/Windows-2.2.5_Pre--Release-c12926" alt="Windows 2.2.5 Pre-Release"></a>
   <a href="https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release"><img src="https://img.shields.io/badge/Linux-2.0.0_Pre--Release-333333" alt="Linux 2.0.0 Pre-Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-c12926" alt="GPL-3.0-only"></a>
-  <a href="https://github.com/Yozekkk/urod-launcher/actions/workflows/check.yml?query=branch%3Awindows%2F2.0.1-pre-release"><img src="https://github.com/Yozekkk/urod-launcher/actions/workflows/check.yml/badge.svg?branch=windows%2F2.0.1-pre-release" alt="CI checks"></a>
+  <a href="https://github.com/Yozekkk/urod-launcher/actions/workflows/check.yml?query=branch%3Awindows%2F2.2.5-pre-release"><img src="https://github.com/Yozekkk/urod-launcher/actions/workflows/check.yml/badge.svg?branch=windows%2F2.2.5-pre-release" alt="CI checks"></a>
 </p>
-<p align="center"><a href="README.md">Русский</a> · <a href="docs/README.md">Documentation</a> · <a href="docs/RELEASE_NOTES_2.0.1.md">Release notes</a> · <a href="https://github.com/Yozekkk/urod-launcher/issues">Report an issue</a></p>
+<p align="center"><a href="README.md">Русский</a> · <a href="docs/README.md">Documentation</a> · <a href="docs/RELEASE_NOTES_2.2.5.md">Release notes</a> · <a href="https://github.com/Yozekkk/urod-launcher/issues">Report an issue</a></p>
 
-UrodLauncher is an open-source Minecraft launcher built with Rust, Tauri 2 and Vue 3. Create your own instances, select a game version and loader, install compatible Modrinth mods and manage the game from your library. **2.0.1 Windows Native Edition is a pre-release**, based on the verified Windows adaptation of 2.0.0.
+UrodLauncher is an open-source Minecraft launcher built with Rust, Tauri 2 and Vue 3. Create your own instances, select a game version and loader, install compatible Modrinth mods and manage the game from your library. **2.2.5 is a Windows pre-release** with a separate Debug Console, Fixer and CLI.
 
 ## Download for Windows
 
-For Windows 10/11 **x64**, start with **[UrodLauncher-Setup-2.0.1.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.1-pre-release/UrodLauncher-Setup-2.0.1.exe)**.
+For Windows 10/11 **x64**, start with **[UrodLauncher-Setup-2.2.5.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-Setup-2.2.5.exe)**.
 
 | Package                                                                                                                | Purpose                                                        |
 | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| [NSIS EXE](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.1-pre-release/UrodLauncher-Setup-2.0.1.exe) | Installs for the current user and adds a Start Menu shortcut.  |
-| [MSI x64](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.1-pre-release/UrodLauncher-2.0.1-x64.msi)    | Installs for all users; administrator privileges are required. |
-| [All release files](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.1-pre-release)                          | Additional artifacts and source from the matching tag.         |
-| [SHA256SUMS.txt](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.1-pre-release/SHA256SUMS.txt)         | Checksums of the published files.                              |
+| [NSIS EXE](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-Setup-2.2.5.exe) | Installs for the current user and adds a Start Menu shortcut.  |
+| [MSI x64](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5-x64.msi)    | Installs for all users; administrator privileges are required. |
+| [Standalone ZIP](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5-standalone.zip) | Portable GUI and CLI with license notices. |
+| [All release files](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.5-pre-release)                          | Additional artifacts and source from the matching tag.         |
+| [SHA256SUMS.txt](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/SHA256SUMS.txt)         | Checksums of the published files.                              |
 
-Close the launcher, run the EXE installer, then open **UrodLauncher** from the Start Menu. The app uses WebView2; Minecraft also needs a suitable Java runtime, selectable in Settings. Updating does not require deleting instances or accounts. Packages are not Authenticode-signed; launcher auto-update is currently disabled.
+Close the launcher, run the EXE installer, then open **UrodLauncher** from the Start Menu. A new PowerShell/CMD session supports `urodlauncher`, `urodlauncher fixer`, `urodlauncher logs` and `urodlauncher --version`. The app uses WebView2; Minecraft also needs a suitable Java runtime, selectable in Settings. Updating does not require deleting instances or accounts. Packages are not Authenticode-signed; launcher auto-update is currently disabled.
 
 ## Download for Linux
 
-**Linux remains on [2.0.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release).** Linux 2.0.1 packages are not published or claimed ready.
+**Linux remains on [2.0.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release).** Linux 2.2.5 packages are not published or claimed ready.
 
 | System                     | Download                                                                                                                     | Install                                                                   |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -77,7 +78,7 @@ These earlier captures used an isolated test profile. They document interface de
 
 ## Pre-release limitations
 
-MSI was built and its metadata validated, but installation is blocked by elevation requirements in the local QA session. Microsoft OAuth, token refresh, Minecraft entitlement, Ely.by and licensed skin application are not claimed verified. Offline profiles do not grant a Minecraft license. Official community editions need genuine manifests. Package signing and launcher auto-update remain disabled until project keys are available. See the [QA report](docs/WINDOWS-QA-REPORT.md) for scenario coverage and remaining dependency warnings.
+MSI is built and its metadata validated; a full elevated installation was not verified in the local QA session. Microsoft OAuth, token refresh, Minecraft entitlement, Ely.by and licensed skin application are not claimed verified. Offline profiles do not grant a Minecraft license. Official community editions need genuine manifests. Package signing and launcher auto-update remain disabled until project keys are available. See the [2.2.5 release notes](docs/RELEASE_NOTES_2.2.5.md) for current verification and limitations.
 
 ## History
 
@@ -86,6 +87,8 @@ MSI was built and its metadata validated, but installation is blocked by elevati
 | [1.0.0](https://github.com/Yozekkk/urod-launcher/releases/tag/v1.0.0)                         | Preserved Stable release; [source](https://github.com/Yozekkk/urod-launcher/tree/release-1.0.0).         |
 | [2.0.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release) | Backend separation, instance/content/process improvements and published Linux packages.                  |
 | [2.0.1 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.1-pre-release) | Windows Native Edition: MSVC, NSIS/MSI, DPI-aware window fitting and Java launch without extra consoles. |
+| [2.2.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.0-pre-release) | Vanilla/Fabric/Forge/NeoForge/Quilt instances and Minecraft launch improvements. |
+| [2.2.5 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.5-pre-release) | Separate Debug Console, Fixer, CLI and PATH repair. |
 
 [All releases](https://github.com/Yozekkk/urod-launcher/releases) · [CHANGELOG](CHANGELOG.md). Historical branches `release-1.0.0` and `release/1.0.0-figma-stable` are preserved.
 

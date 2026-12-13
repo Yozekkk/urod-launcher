@@ -41,8 +41,8 @@ jobs:
           if (-not $installer -or $installer.Length -lt 1000000) { throw 'Missing or truncated NSIS installer' }
           $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "NSIS installation failed: $($process.ExitCode)" }
-          $app = Get-Item (Join-Path $env:LOCALAPPDATA 'UrodLauncher\UrodLauncher.exe') -ErrorAction SilentlyContinue
-          if (-not $app) { throw 'Installed UrodLauncher.exe was not found' }
+          $app = Get-Item (Join-Path $env:LOCALAPPDATA 'UrodLauncher\UrodLauncherApp.exe') -ErrorAction SilentlyContinue
+          if (-not $app) { throw 'Installed UrodLauncherApp.exe was not found' }
           if ($app.VersionInfo.ProductVersion -notmatch ('^' + [regex]::Escape($expected) + '(?:\.|$)')) {
             throw "Installed binary has unexpected version: $($app.VersionInfo.ProductVersion)"
           }
@@ -75,7 +75,7 @@ jobs:
           $files = @(
             "target/release/bundle/nsis/UrodLauncher-Setup-$version.exe",
             $msi.FullName,
-            'target/release/UrodLauncher.exe'
+            'target/release/UrodLauncherApp.exe'
           )
           $checksums = foreach ($file in $files) {
             $item = Get-Item $file
@@ -88,6 +88,6 @@ jobs:
           path: |
             target/release/bundle/nsis/UrodLauncher-Setup-*.exe
             target/release/bundle/msi/UrodLauncher-*-x64.msi
-            target/release/UrodLauncher.exe
+            target/release/UrodLauncherApp.exe
             target/release/bundle/SHA256SUMS-windows.txt
           if-no-files-found: error

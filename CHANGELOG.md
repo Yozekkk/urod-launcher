@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.5 Pre-Release — Windows Debug Console and Fixer
+
+- Separate, resizable Debug Console window with live sanitized frontend, backend, IPC and game events, filtering, copy and export.
+- Native PowerShell/CMD CLI with `fixer`, JSON reports, `logs`, shared ASCII banner and persistent bounded diagnostics.
+- Improved CLI PATH registration for Windows upgrades: current installation is prioritized, stale UrodLauncher entries are removed, and NSIS reports registration failures. MSI prepends its installation directory to system PATH.
+- The JSON export displays its timestamped filename and absolute path. Existing game data and upstream GPL notices remain untouched.
+
+See [2.2.5 release notes](docs/RELEASE_NOTES_2.2.5.md) for measured verification and limitations.
+
 ## 2.0.1 Pre-Release — Windows Native Edition
 
 - Native Windows x86_64 MSVC packaging with NSIS and MSI, consistent 2.0.1 metadata and Start Menu integration.

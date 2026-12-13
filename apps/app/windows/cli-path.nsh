@@ -7,6 +7,10 @@
 
 !macro NSIS_HOOK_POSTINSTALL
 	nsExec::ExecToLog '"$INSTDIR\urodlauncher.exe" --register-path'
+	Pop $0
+	${If} $0 != 0
+		Abort "UrodLauncher CLI PATH registration failed (exit code $0)."
+	${EndIf}
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL

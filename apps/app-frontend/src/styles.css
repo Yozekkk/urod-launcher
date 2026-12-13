@@ -3282,6 +3282,7 @@ select:disabled {
 }
 .debug-window-body {
 	margin: 0;
+	min-width: 0;
 	background: #050505;
 }
 .debug-window-body #app,
@@ -3370,13 +3371,20 @@ select:disabled {
 		monospace;
 	white-space: nowrap;
 }
+.figma-pack-log-lines {
+	container-type: inline-size;
+}
 .figma-pack-log-lines .ascii-banner {
 	margin: 0 0 10px;
 	padding: 5px;
-	font-size: 4px;
+	font-size: min(4px, calc(1.22cqw - 0.3px));
 }
 .debug-console-window .ascii-banner {
-	font-size: 10px;
+	flex-shrink: 0;
+	font-size: min(10px, calc(1.22vw - 1.5px));
+}
+.debug-console-window .debug-console-events {
+	min-height: 80px;
 }
 .figma-pack-log-lines .ascii-banner-meta {
 	font-size: 9px;
@@ -3469,9 +3477,11 @@ select:disabled {
 	border-color: #ffffff66;
 }
 .debug-console-footer span {
+	min-width: 0;
 	margin-left: auto;
 	font-size: 11px;
 	color: #8dbd93;
+	overflow-wrap: anywhere;
 }
 @media (max-width: 760px) {
 	.debug-console {
