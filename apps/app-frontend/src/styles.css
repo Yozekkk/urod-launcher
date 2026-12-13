@@ -3280,6 +3280,25 @@ select:disabled {
 	background: #000a;
 	backdrop-filter: blur(5px);
 }
+.debug-window-body {
+	margin: 0;
+	background: #050505;
+}
+.debug-window-body #app,
+.debug-console-window {
+	height: 100vh;
+	min-height: 0;
+}
+.debug-console-window .debug-console {
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	max-height: none;
+	border: 0;
+	border-radius: 0;
+	background: #080808;
+	box-shadow: none;
+}
 .debug-console {
 	display: flex;
 	flex-direction: column;
@@ -3326,13 +3345,22 @@ select:disabled {
 .ascii-banner-full {
 	width: max-content;
 }
-.ascii-banner-row,
-.ascii-banner-compact-lines div {
+.ascii-banner-row {
 	white-space: pre;
 }
-.ascii-banner-compact-lines {
-	width: max-content;
-	color: #f55;
+.ascii-banner-row {
+	animation: banner-row-enter 260ms both;
+	animation-delay: calc(var(--row-index) * 35ms);
+}
+@keyframes banner-row-enter {
+	from {
+		opacity: 0;
+		transform: translateY(-2px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
 }
 .ascii-banner-meta {
 	margin-top: 8px;
@@ -3345,7 +3373,10 @@ select:disabled {
 .figma-pack-log-lines .ascii-banner {
 	margin: 0 0 10px;
 	padding: 5px;
-	font-size: 7px;
+	font-size: 4px;
+}
+.debug-console-window .ascii-banner {
+	font-size: 10px;
 }
 .figma-pack-log-lines .ascii-banner-meta {
 	font-size: 9px;
@@ -3457,6 +3488,9 @@ select:disabled {
 @media (prefers-reduced-motion: reduce) {
 	.debug-console-trigger {
 		transition: none;
+	}
+	.ascii-banner-row {
+		animation: none;
 	}
 }
 @media (min-width: 1280px) {

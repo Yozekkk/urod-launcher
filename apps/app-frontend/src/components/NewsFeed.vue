@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from '../ipc-diagnostics.ts'
 import AppIcon from './AppIcon.vue'
 type Post = { id: number; text: string; date: string; images: string[] }
 const posts = ref<Post[]>([]),

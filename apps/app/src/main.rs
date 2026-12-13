@@ -161,6 +161,42 @@ fn local(window: &tauri::WebviewWindow) -> Result<()> {
 	}
 	Ok(())
 }
+fn diagnostic_window(window: &tauri::WebviewWindow) -> Result<()> {
+	if !matches!(window.label(), "main" | "debug-console") {
+		return Err("Операция недоступна в этом окне".into());
+	}
+	Ok(())
+}
+#[tauri::command]
+async fn open_debug_console(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<()> {
+	local(&window)?;
+	if let Some(existing) = app.get_webview_window("debug-console") {
+		existing.show().map_err(|error| error.to_string())?;
+		existing.set_focus().map_err(|error| error.to_string())?;
+		return Ok(());
+	}
+	let debug = tauri::WebviewWindowBuilder::new(
+		&app,
+		"debug-console",
+		tauri::WebviewUrl::App("debug.html".into()),
+	)
+	.title("UrodLauncher — Debug Console")
+	.inner_size(1160.0, 760.0)
+	.min_inner_size(700.0, 420.0)
+	.build()
+	.map_err(|error| error.to_string())?;
+	debug.set_focus().map_err(|error| error.to_string())?;
+	if let Some(hub) = diagnostics::hub() {
+		hub.emit(
+			"INFO",
+			"backend",
+			"debug_console_opened",
+			"Debug Console opened",
+			None,
+		);
+	}
+	Ok(())
+}
 fn launcher_route(url: &url::Url) -> Option<&str> {
 	let host = url.host_str()?;
 	(url.scheme() == "urod"
@@ -202,7 +238,7 @@ fn diagnostic_events(
 	window: tauri::WebviewWindow,
 	since: u64,
 ) -> Result<Vec<diagnostics::DiagnosticEvent>> {
-	local(&window)?;
+	diagnostic_window(&window)?;
 	Ok(diagnostics::hub()
 		.map(|hub| hub.since(since))
 		.unwrap_or_default())
@@ -212,8 +248,15 @@ fn diagnostic_event(
 	window: tauri::WebviewWindow,
 	code: String,
 	duration_ms: Option<u64>,
+	detail: Option<String>,
 ) -> Result<()> {
 	local(&window)?;
+	let safe_detail = detail.filter(|value| {
+		value.len() <= 80
+			&& value
+				.bytes()
+				.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+	});
 	let (level, message) = match code.as_str() {
 		"frontend_started" => ("INFO", "Frontend started"),
 		"frontend_ready" => ("SUCCESS", "Frontend initialized"),
@@ -224,14 +267,21 @@ fn diagnostic_event(
 		"network_online" => ("SUCCESS", "Browser network connection is online"),
 		"network_offline" => ("WARN", "Browser network connection is offline"),
 		"view_changed" => ("DEBUG", "Frontend view changed"),
+		"button_clicked" => ("DEBUG", "Button clicked"),
+		"ipc_completed" => ("SUCCESS", "IPC call completed"),
+		"ipc_failed" => ("ERROR", "IPC call failed"),
 		_ => return Err("Unsupported diagnostic event".into()),
 	};
 	if let Some(hub) = diagnostics::hub() {
+		let message = match safe_detail {
+			Some(detail) => format!("{message}: {detail}"),
+			None => message.to_string(),
+		};
 		hub.emit(
 			level,
 			"frontend",
 			&code,
-			message,
+			&message,
 			duration_ms.filter(|value| *value <= 600_000),
 		);
 	}
@@ -239,7 +289,7 @@ fn diagnostic_event(
 }
 #[tauri::command]
 async fn diagnostic_report(window: tauri::WebviewWindow) -> Result<serde_json::Value> {
-	local(&window)?;
+	diagnostic_window(&window)?;
 	Ok(diagnostics::report().await)
 }
 #[tauri::command]
@@ -248,12 +298,16 @@ async fn diagnostic_export(
 	app: tauri::AppHandle,
 ) -> Result<Option<String>> {
 	use tauri_plugin_dialog::DialogExt;
-	local(&window)?;
+	diagnostic_window(&window)?;
 	let report = diagnostics::report().await;
+	let name = format!(
+		"UrodLauncher-Diagnostic-{}.json",
+		chrono::Local::now().format("%Y-%m-%d_%H-%M-%S")
+	);
 	let destination = tauri::async_runtime::spawn_blocking(move || {
 		app.dialog()
 			.file()
-			.set_file_name("urodlauncher-diagnostic.json")
+			.set_file_name(&name)
 			.add_filter("JSON", &["json"])
 			.blocking_save_file()
 	})
@@ -266,8 +320,11 @@ async fn diagnostic_export(
 		serde_json::to_vec_pretty(&report).map_err(|_| "Не удалось создать отчёт".to_string())?;
 	tokio::fs::write(&path, data)
 		.await
-		.map_err(|_| "Не удалось сохранить отчёт".to_string())?;
-	Ok(Some("Диагностический отчёт сохранён".into()))
+		.map_err(|error| format!("Не удалось сохранить отчёт: {error}"))?;
+	Ok(Some(format!(
+		"Диагностический отчёт сохранён: {}",
+		path.display()
+	)))
 }
 #[tauri::command]
 async fn diagnostic_export_logs(
@@ -275,7 +332,7 @@ async fn diagnostic_export_logs(
 	app: tauri::AppHandle,
 ) -> Result<Option<String>> {
 	use tauri_plugin_dialog::DialogExt;
-	local(&window)?;
+	diagnostic_window(&window)?;
 	let destination = tauri::async_runtime::spawn_blocking(move || {
 		app.dialog()
 			.file()
@@ -357,6 +414,9 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		.manage(state)
 		.on_window_event(|window, event| {
 			if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+				if window.label() != "main" {
+					return;
+				}
 				let state = window.state::<AppState>();
 				if let Some(engine) = state.engine.get()
 					&& tauri::async_runtime::block_on(engine.has_running_games())
@@ -475,6 +535,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		skin_commands::skin_library_reset,
 		urodgame_status,
 		restart_launcher,
+		open_debug_console,
 		diagnostic_events,
 		diagnostic_event,
 		diagnostic_report,
@@ -559,6 +620,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		skin_commands::skin_library_reset,
 		urodgame_status,
 		restart_launcher,
+		open_debug_console,
 		diagnostic_events,
 		diagnostic_event,
 		diagnostic_report,

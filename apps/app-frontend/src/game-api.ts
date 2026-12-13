@@ -1,4 +1,4 @@
-import { invoke as nativeInvoke } from '@tauri-apps/api/core'
+import { invoke as nativeInvoke } from './ipc-diagnostics.ts'
 import { reportJavaError } from './java-runtime.ts'
 async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
 	try {

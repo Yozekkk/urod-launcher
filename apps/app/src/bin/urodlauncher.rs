@@ -2,8 +2,7 @@ use urod_launcher::diagnostics;
 
 use std::{
 	io::{self, IsTerminal, Write},
-	path::PathBuf,
-	time::{Duration, SystemTime, UNIX_EPOCH},
+	time::Duration,
 };
 
 #[cfg(windows)]
@@ -40,45 +39,28 @@ fn rgb(hex: &str, background: bool) -> String {
 }
 fn banner(mode: &str, color: bool) {
 	let data = diagnostics::banner();
-	let full = std::env::var("COLUMNS")
-		.ok()
-		.and_then(|value| value.parse::<usize>().ok())
-		.is_some_and(|width| width >= data["width"].as_u64().unwrap_or(u64::MAX) as usize);
-	if full {
-		for row in data["rows"].as_array().into_iter().flatten() {
-			for segment in row.as_array().into_iter().flatten() {
-				if color {
-					print!(
-						"{}{}",
-						rgb(segment["fg"].as_str().unwrap_or("#AAAAAA"), false),
-						segment["bg"]
-							.as_str()
-							.map(|value| rgb(value, true))
-							.unwrap_or_else(|| "\x1b[49m".into())
-					);
-				}
-				print!("{}", segment["text"].as_str().unwrap_or(""));
-			}
-			println!("{}", if color { "\x1b[0m" } else { "" });
-		}
-	} else {
-		for row in data["compact"].as_array().into_iter().flatten() {
+	for row in data["rows"].as_array().into_iter().flatten() {
+		for segment in row.as_array().into_iter().flatten() {
 			if color {
-				print!("{}", rgb("#FF5555", false));
+				print!(
+					"{}{}",
+					rgb(segment["fg"].as_str().unwrap_or("#AAAAAA"), false),
+					segment["bg"]
+						.as_str()
+						.map(|value| rgb(value, true))
+						.unwrap_or_else(|| "\x1b[49m".into())
+				);
 			}
-			println!(
-				"{}{}",
-				row.as_str().unwrap_or(""),
-				if color { "\x1b[0m" } else { "" }
-			);
+			print!("{}", segment["text"].as_str().unwrap_or(""));
+		}
+		println!("{}", if color { "\x1b[0m" } else { "" });
+		if color {
+			std::thread::sleep(Duration::from_millis(12));
 		}
 	}
-	let started = SystemTime::now()
-		.duration_since(UNIX_EPOCH)
-		.unwrap_or_default()
-		.as_secs();
+	let started = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
 	println!(
-		"UrodLauncher {} · {} / {} · {} · started_at_unix={started}",
+		"UrodLauncher {} · {} / {} · {} · {started}",
 		env!("CARGO_PKG_VERSION"),
 		std::env::consts::OS,
 		std::env::consts::ARCH,
@@ -319,11 +301,17 @@ async fn main() {
 		[command, option] if command == "fixer" && option == "--export" => {
 			banner("fixer", color);
 			let report = diagnostics::report().await;
-			let stamp = SystemTime::now()
-				.duration_since(UNIX_EPOCH)
-				.unwrap_or_default()
-				.as_secs();
-			let path = PathBuf::from(format!("urodlauncher-diagnostic-{stamp}.json"));
+			let name = format!(
+				"UrodLauncher-Diagnostic-{}.json",
+				chrono::Local::now().format("%Y-%m-%d_%H-%M-%S")
+			);
+			let path = match std::env::current_dir() {
+				Ok(directory) => directory.join(&name),
+				Err(error) => {
+					eprintln!("Export failed: cannot determine current directory: {error}");
+					std::process::exit(1);
+				}
+			};
 			let result = std::fs::OpenOptions::new()
 				.write(true)
 				.create_new(true)
@@ -336,7 +324,10 @@ async fn main() {
 					)
 				});
 			match result {
-				Ok(()) => println!("Saved {}", path.display()),
+				Ok(()) => println!(
+					"JSON report was successfully created.\nFile: {name}\nPath: {}",
+					path.display()
+				),
 				Err(error) => {
 					eprintln!("Export failed: {error}");
 					std::process::exit(1);

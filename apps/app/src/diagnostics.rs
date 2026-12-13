@@ -193,6 +193,9 @@ fn read_recent(directory: &Path, limit: usize) -> Vec<DiagnosticEvent> {
 			}
 		}
 	}
+	for (index, event) in result.iter_mut().enumerate() {
+		event.id = index as u64 + 1;
+	}
 	result.into()
 }
 
@@ -705,4 +708,34 @@ pub async fn report() -> Value {
 		"recommended_solutions": recommended_solutions,
 		"overall_status": overall
 	})
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn restored_events_have_unique_ids_when_disk_ids_overlap() {
+		let directory = std::env::temp_dir().join(format!("urod-log-id-{}", uuid::Uuid::new_v4()));
+		fs::create_dir(&directory).unwrap();
+		let event = DiagnosticEvent {
+			id: 87,
+			timestamp_ms: 1,
+			level: "INFO".into(),
+			source: "test".into(),
+			code: "test".into(),
+			message: "test".into(),
+			duration_ms: None,
+		};
+		let line = serde_json::to_string(&event).unwrap();
+		let path = directory.join("events.log");
+		fs::write(&path, format!("{line}\n{line}\n")).unwrap();
+		let restored = read_recent(&directory, 500);
+		assert_eq!(
+			restored.iter().map(|event| event.id).collect::<Vec<_>>(),
+			vec![1, 2]
+		);
+		fs::remove_file(path).unwrap();
+		fs::remove_dir(directory).unwrap();
+	}
 }

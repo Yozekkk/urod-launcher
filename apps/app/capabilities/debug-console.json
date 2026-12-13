@@ -1,0 +1,6 @@
+{
+	"identifier": "debug-console",
+	"description": "Read-only diagnostics window with clipboard export",
+	"windows": ["debug-console"],
+	"permissions": ["core:default", "core:window:allow-close", "clipboard-manager:allow-write-text"]
+}

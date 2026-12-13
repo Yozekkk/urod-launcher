@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from '../ipc-diagnostics.ts'
 type Shot = {
 	instance_id: string
 	instance_name: string

@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted, ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './ipc-diagnostics.ts'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 
 export type UpdateChannel = 'stable' | 'beta'

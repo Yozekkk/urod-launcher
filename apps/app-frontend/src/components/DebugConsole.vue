@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
+import { getVersion } from '@tauri-apps/api/app'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import AsciiBanner from './AsciiBanner.vue'
 import AppIcon from './AppIcon.vue'
@@ -15,8 +17,7 @@ type Event = {
 	message: string
 	duration_ms: number | null
 }
-const props = defineProps<{ version: string }>()
-const emit = defineEmits<{ close: [] }>()
+const version = ref('2.2.0')
 const events = ref<Event[]>([])
 const query = ref('')
 const level = ref<Level | 'ALL'>('ALL')
@@ -82,11 +83,23 @@ async function copyReport() {
 async function exportFile(command: 'diagnostic_export' | 'diagnostic_export_logs') {
 	try {
 		status.value = (await invoke<string | null>(command)) || ''
-	} catch {
-		status.value = 'Не удалось сохранить файл'
+	} catch (reason) {
+		status.value = `Не удалось сохранить файл: ${String(reason)}`
+	}
+}
+async function closeConsole() {
+	try {
+		await getCurrentWindow().close()
+	} catch (reason) {
+		status.value = `Не удалось закрыть консоль: ${String(reason)}`
 	}
 }
 onMounted(() => {
+	void getVersion()
+		.then((value) => {
+			version.value = value
+		})
+		.catch(() => {})
 	void refresh()
 	timer = setInterval(() => {
 		void refresh()
@@ -96,18 +109,18 @@ onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
-	<div class="debug-console-backdrop" @click.self="emit('close')">
-		<section class="debug-console" role="dialog" aria-modal="true" aria-label="Debug Console">
+	<div class="debug-console-window">
+		<main class="debug-console" aria-label="Debug Console">
+			<AsciiBanner :version="version" mode="Debug Console" :started-at="startedAt" />
 			<header class="debug-console-header">
 				<div>
 					<span class="debug-console-eyebrow">URODLAUNCHER</span>
 					<h2>Debug Console</h2>
 				</div>
-				<button class="icon-button" aria-label="Закрыть Debug Console" @click="emit('close')">
+				<button class="icon-button" aria-label="Закрыть Debug Console" @click="closeConsole">
 					<AppIcon name="close" :size="18" />
 				</button>
 			</header>
-			<AsciiBanner :version="props.version" mode="Debug Console" :started-at="startedAt" />
 			<div class="debug-console-toolbar">
 				<input
 					v-model="query"
@@ -156,6 +169,6 @@ onUnmounted(() => clearInterval(timer))
 				<button @click="exportFile('diagnostic_export')">Экспорт JSON</button>
 				<span role="status">{{ status }}</span>
 			</footer>
-		</section>
+		</main>
 	</div>
 </template>

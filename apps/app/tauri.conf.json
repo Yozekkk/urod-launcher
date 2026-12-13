@@ -25,7 +25,8 @@
 		],
 		"security": {
 			"capabilities": [
-				"main"
+				"main",
+				"debug-console"
 			],
 			"csp": "default-src 'self'; connect-src ipc: http://ipc.localhost 'self'; img-src 'self' data: https://cdn.modrinth.com https://*.telesco.pe https://*.telegram-cdn.org; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'none'; object-src 'none'"
 		}

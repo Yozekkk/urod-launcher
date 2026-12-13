@@ -10,13 +10,12 @@ import {
 	watch,
 } from 'vue'
 import { operationTitle, operationMessage } from './operation-labels'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './ipc-diagnostics.ts'
 import { getVersion } from '@tauri-apps/api/app'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart'
 import AppIcon from './components/AppIcon.vue'
 import AsciiBanner from './components/AsciiBanner.vue'
-import DebugConsole from './components/DebugConsole.vue'
 import AppNavbar from './components/AppNavbar.vue'
 import JavaRuntimeDialog from './components/JavaRuntimeDialog.vue'
 import FigmaGlobalSettings from './components/FigmaGlobalSettings.vue'
@@ -59,7 +58,13 @@ const navigation = computed<{ id: Page; label: string; icon: string }[]>(() =>
 			],
 )
 const page = ref<Page>('library')
-const debugOpen = ref(false)
+async function openDebugConsole() {
+	try {
+		await invoke('open_debug_console')
+	} catch (reason) {
+		error.value = errorMessage(reason)
+	}
+}
 async function createFromSidebar() {
 	setPage('library')
 	await nextTick()
@@ -165,8 +170,8 @@ const error = ref('')
 watch(error, (value) => {
 	if (value) void invoke('diagnostic_event', { code: 'frontend_error' }).catch(() => {})
 })
-watch(page, () => {
-	void invoke('diagnostic_event', { code: 'view_changed' }).catch(() => {})
+watch(page, (value) => {
+	void invoke('diagnostic_event', { code: 'view_changed', detail: value }).catch(() => {})
 })
 const notice = ref('')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
@@ -485,8 +490,29 @@ async function restart() {
 	}
 }
 
+function recordButtonClick(event: MouseEvent) {
+	if (!(event.target instanceof Element)) return
+	const button = event.target.closest('button')
+	if (!button) return
+	const actions: Record<string, string> = {
+		Играть: 'play',
+		Play: 'play',
+		Остановить: 'stop',
+		Stop: 'stop',
+		'Открыть Debug Console': 'open_debug_console',
+		'Новая сборка': 'new_instance',
+		'New instance': 'new_instance',
+	}
+	const label = button.getAttribute('aria-label') || button.textContent?.trim() || ''
+	const action = actions[label]
+	void invoke('diagnostic_event', {
+		code: 'button_clicked',
+		detail: action ? `${page.value}_${action}` : page.value,
+	}).catch(() => {})
+}
 onMounted(() => {
 	void invoke('diagnostic_event', { code: 'frontend_started' }).catch(() => {})
+	document.addEventListener('click', recordButtonClick, true)
 	window.history.replaceState(null, '', '#/library')
 	updateRoute()
 	packLogTimer = setInterval(() => {
@@ -545,6 +571,7 @@ onMounted(() => {
 		.catch(() => {})
 })
 onUnmounted(() => {
+	document.removeEventListener('click', recordButtonClick, true)
 	clearTimeout(noticeTimer)
 	clearTimeout(customizationTimer)
 	clearInterval(packLogTimer)
@@ -1225,7 +1252,7 @@ onUnmounted(() => {
 					</button>
 				</div>
 				<div class="figma-pack-log-lines" role="log" aria-label="Журнал сборки">
-					<AsciiBanner :version="version" mode="Minecraft" compact />
+					<AsciiBanner :version="version" mode="Minecraft" />
 					<p v-if="packLogError" role="alert">{{ packLogError }}</p>
 					<p v-for="(line, index) in visiblePackLogLines" :key="index">&gt; {{ line.text }}</p>
 					<p v-if="!packLogError && !visiblePackLogLines.length">&gt;_консоль</p>
@@ -1467,10 +1494,9 @@ onUnmounted(() => {
 			class="debug-console-trigger"
 			aria-label="Открыть Debug Console"
 			title="Debug Console"
-			@click="debugOpen = true"
+			@click="openDebugConsole"
 		>
 			<AppIcon name="wrench" :size="18" />
 		</button>
-		<DebugConsole v-if="debugOpen" :version="version" @close="debugOpen = false" />
 	</div>
 </template>

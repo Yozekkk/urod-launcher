@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from '../ipc-diagnostics.ts'
 import type { Snapshot } from '../models'
 import AppIcon from './AppIcon.vue'
 
