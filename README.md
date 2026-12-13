@@ -50,9 +50,11 @@ UrodLauncher — открытый Minecraft-лаунчер на Rust, Tauri 2 и
 
 ### Настоящий интерфейс Windows 2.2.5
 
-<p align="center"><img src="docs/screenshots/windows-2.2.5/debug-and-main.png" alt="Отдельная Debug Console рядом с лаунчером 2.2.5" width="1000"></p>
-
-[Fixer, экспорт JSON и игровой журнал](docs/RELEASE_NOTES_2.2.5.md#снимки-работающей-версии) сняты с работающей установленной версии.
+|  |  |
+| :---: | :---: |
+| <a href="docs/screenshots/windows-2.2.5/readme/library.png"><img src="docs/screenshots/windows-2.2.5/readme/library.png" alt="Библиотека сборок UrodLauncher 2.2.5" width="520"></a><br>**Библиотека сборок** | <a href="docs/screenshots/windows-2.2.5/readme/catalog.png"><img src="docs/screenshots/windows-2.2.5/readme/catalog.png" alt="Каталог модов UrodLauncher 2.2.5" width="520"></a><br>**Каталог модов** |
+| <a href="docs/screenshots/windows-2.2.5/readme/gallery.png"><img src="docs/screenshots/windows-2.2.5/readme/gallery.png" alt="Галерея снимков Minecraft в UrodLauncher 2.2.5" width="520"></a><br>**Галерея снимков Minecraft** | <a href="docs/screenshots/windows-2.2.5/readme/debug-console.png"><img src="docs/screenshots/windows-2.2.5/readme/debug-console.png" alt="Отдельное окно Debug Console UrodLauncher 2.2.5" width="520"></a><br>**Отдельная Debug Console** |
+| <a href="docs/screenshots/windows-2.2.5/readme/fixer.png"><img src="docs/screenshots/windows-2.2.5/readme/fixer.png" alt="Fixer в PowerShell UrodLauncher 2.2.5" width="520"></a><br>**Fixer в PowerShell** | <a href="docs/screenshots/windows-2.2.5/readme/minecraft-log.png"><img src="docs/screenshots/windows-2.2.5/readme/minecraft-log.png" alt="Игровой журнал при запущенном Minecraft в UrodLauncher 2.2.5" width="520"></a><br>**Игровой журнал при запуске Minecraft** |
 
 ### Настоящий интерфейс Windows 2.0.1
 
