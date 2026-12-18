@@ -56,6 +56,8 @@ def main() -> None:
 				allowed_badge = url.scheme == "https" and (
 					(url.netloc == "img.shields.io" and url.path.startswith("/badge/"))
 					or (url.netloc == "github.com" and url.path == "/Yozekkk/urod-launcher/actions/workflows/check.yml/badge.svg")
+					# Preview of the official 2.9.9 promo, served by YouTube for the linked video.
+					or (url.netloc == "img.youtube.com" and url.path == "/vi/nso4jCQ3geQ/maxresdefault.jpg")
 				)
 				if not allowed_badge:
 					raise AssertionError(f"Unapproved remote image in README: {source}")

@@ -1,106 +1,126 @@
-<p align="center"><img src="apps/app/icons/128x128.png" alt="UrodLauncher logo" width="80"></p>
+<p align="center"><img src="apps/app/icons/128x128.png" alt="UrodLauncher logo" width="88"></p>
 <p align="center"><img src=".github/readme/banner-en.png" alt="UrodLauncher — Minecraft launcher for Gorod Urodov" width="1200"></p>
-<p align="center"><strong>Your Minecraft instances, mods and worlds in one desktop app.</strong></p>
+<p align="center"><strong>Minecraft instances, mods, worlds and screenshots in one desktop app.</strong></p>
 <p align="center">
-  <a href="https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.5-pre-release"><img src="https://img.shields.io/badge/Windows-2.2.5_Pre--Release-c12926" alt="Windows 2.2.5 Pre-Release"></a>
+  <a href="https://github.com/Yozekkk/urod-launcher/releases/tag/v2.9.9-pre-release"><img src="https://img.shields.io/badge/Windows-2.9.9_Pre--Release-c12926" alt="Windows 2.9.9 Pre-Release"></a>
   <a href="https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release"><img src="https://img.shields.io/badge/Linux-2.0.0_Pre--Release-333333" alt="Linux 2.0.0 Pre-Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-c12926" alt="GPL-3.0-only"></a>
-  <a href="https://github.com/Yozekkk/urod-launcher/actions/workflows/check.yml?query=branch%3Awindows%2F2.2.5-pre-release"><img src="https://github.com/Yozekkk/urod-launcher/actions/workflows/check.yml/badge.svg?branch=windows%2F2.2.5-pre-release" alt="CI checks"></a>
+  <a href="https://youtu.be/nso4jCQ3geQ"><img src="https://img.shields.io/badge/YouTube-2.9.9_promo-c12926?logo=youtube&logoColor=white" alt="2.9.9 promo on YouTube"></a>
 </p>
-<p align="center"><a href="README.md">Русский</a> · <a href="docs/README.md">Documentation</a> · <a href="docs/RELEASE_NOTES_2.2.5.md">Release notes</a> · <a href="https://github.com/Yozekkk/urod-launcher/issues">Report an issue</a></p>
+<p align="center"><a href="README.md">Русский</a> · <a href="docs/RELEASE_NOTES_2.9.9.md">What's new in 2.9.9</a> · <a href="docs/README.md">Documentation</a> · <a href="https://github.com/Yozekkk/urod-launcher/issues">Report an issue</a></p>
 
-UrodLauncher is an open-source Minecraft launcher built with Rust, Tauri 2 and Vue 3. Create your own instances, select a game version and loader, install compatible Modrinth mods and manage the game from your library. **2.2.5 is a Windows pre-release** with a separate Debug Console, Fixer and CLI.
+UrodLauncher is the open-source Minecraft launcher of Gorod Urodov, built with Rust, Tauri 2 and Vue 3. It creates and runs Vanilla, Fabric, Forge, NeoForge and Quilt instances, installs mods, modpacks, resource packs and shaders from Modrinth, keeps your in-game screenshots in a gallery with a built-in editor and shows the game log right in the window.
 
-## Download for Windows
+<p align="center"><a href="docs/screenshots/2.9.9/library.png"><img src="docs/screenshots/2.9.9/library.png" alt="UrodLauncher 2.9.9 instance library" width="1000"></a></p>
 
-For Windows 10/11 **x64**, start with **[UrodLauncher-Setup-2.2.5.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-Setup-2.2.5.exe)**.
+## UrodLauncher 2.9.9 Pre-Release
 
-| Package                                                                                                                | Purpose                                                        |
-| ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| [NSIS EXE](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-Setup-2.2.5.exe) | Installs for the current user and adds a Start Menu shortcut.  |
-| [MSI x64](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5-x64.msi)    | Installs for all users; administrator privileges are required. |
-| [Standalone EXE](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5.exe) | Portable GUI; use the ZIP for CLI. |
-| [Standalone ZIP](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/UrodLauncher-2.2.5-standalone.zip) | Portable GUI and CLI with license notices. |
-| [All release files](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.5-pre-release)                          | Additional artifacts and source from the matching tag.         |
-| [SHA256SUMS.txt](https://github.com/Yozekkk/urod-launcher/releases/download/v2.2.5-pre-release/SHA256SUMS.txt)         | Checksums of the published files.                              |
+The biggest update so far: a completely new interface, a reworked content section and a screenshot gallery with an editor. See the [release notes](docs/RELEASE_NOTES_2.9.9.md) and [CHANGELOG](CHANGELOG.md).
 
-Close the launcher, run the EXE installer, then open **UrodLauncher** from the Start Menu. A new PowerShell/CMD session supports `urodlauncher`, `urodlauncher fixer`, `urodlauncher logs` and `urodlauncher --version`. The app uses WebView2; Minecraft also needs a suitable Java runtime, selectable in Settings. Updating does not require deleting instances or accounts. Packages are not Authenticode-signed; launcher auto-update is currently disabled.
+- **New interface.** Frameless window with its own controls, navigation history, an account switcher and a sidebar listing your instances with icons and running state.
+- **Content section.** Mods, Modpacks, Resource packs and Shaders tabs; search filtered by instance, version, loader and category; a project page with compatibility and versions.
+- **Instance page.** Content, files and single-player worlds in one place; toggle mods, add files, and watch the live Minecraft log next to the Play button.
+- **Screenshot gallery.** Filter by instance, sorting, full-size viewer and "show in folder".
+- **Screenshot editor.** Brush, eraser, blur, arrows, lines, rectangles, ellipses and triangles with fill, a colour wheel with HEX and recent colours, undo/redo and zoom.
+- **Full HD export.** Saved copies, replacements, exports and clipboard copies are limited to 1920×1080 without cropping or stretching; the original file stays untouched unless you choose Replace.
+- **Motion and micro-interactions.** Smooth page transitions, menus, tooltips, toasts and dialogs.
+- **Skins.** Animated 3D model with capes, Steve/Alex detection and a saved skin library.
+- **Fixes and optimisations.** Appearance settings apply on every screen again, Modrinth project icons load in one batch, unimplemented controls were removed instead of shown disabled, and mod descriptions no longer display authors' HTML comments.
 
-## Download for Linux
+## Download
 
-**Linux remains on [2.0.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release).** Linux 2.2.5 packages are not published or claimed ready.
+For Windows 10 and 11 x64 we recommend **[UrodLauncher-Setup-2.9.9.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v2.9.9-pre-release/UrodLauncher-Setup-2.9.9.exe)**.
 
-| System                     | Download                                                                                                                     | Install                                                                   |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Debian, Ubuntu, Mint       | [DEB](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-amd64.deb)            | `sudo apt install ./UrodLauncher-2.0.0-amd64.deb`                         |
-| Fedora                     | [RPM](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.rpm)           | `sudo dnf install ./UrodLauncher-2.0.0-x86_64.rpm`                        |
-| Arch, EndeavourOS, Manjaro | [PKG](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.pkg.tar.zst)   | `sudo pacman -U ./UrodLauncher-2.0.0-x86_64.pkg.tar.zst`                  |
-| NixOS                      | [Nix archive](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-nixos.tar.gz) | [2.0.0 verification and instructions](docs/RELEASE_2.0.0_VERIFICATION.md) |
-| Other compatible Linux x64 | [AppImage](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/UrodLauncher-2.0.0-x86_64.AppImage) | Make executable, then run.                                                |
+| File | Purpose |
+| --- | --- |
+| [UrodLauncher-Setup-2.9.9.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v2.9.9-pre-release/UrodLauncher-Setup-2.9.9.exe) | Per-user NSIS installer with a Start Menu shortcut and the `urodlauncher` command. |
+| [UrodLauncher-2.9.9-x64.msi](https://github.com/Yozekkk/urod-launcher/releases/download/v2.9.9-pre-release/UrodLauncher-2.9.9-x64.msi) | All-users installation; requires administrator rights. |
+| [UrodLauncher-2.9.9.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v2.9.9-pre-release/UrodLauncher-2.9.9.exe) | Portable app, no installation. |
+| [UrodLauncher-2.9.9-standalone.zip](https://github.com/Yozekkk/urod-launcher/releases/download/v2.9.9-pre-release/UrodLauncher-2.9.9-standalone.zip) | Portable GUI and CLI with licences. |
+| [SHA256SUMS.txt](https://github.com/Yozekkk/urod-launcher/releases/download/v2.9.9-pre-release/SHA256SUMS.txt) | Checksums for every release file. |
 
-[Linux 2.0.0 checksums](https://github.com/Yozekkk/urod-launcher/releases/download/v2.0.0-pre-release/SHA256SUMS.txt).
+[2.9.9 release page](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.9.9-pre-release) · [All releases](https://github.com/Yozekkk/urod-launcher/releases)
+
+### Supported systems
+
+| System | Version | Packages |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | **2.9.9 Pre-Release** | NSIS, MSI, portable EXE and ZIP |
+| Debian, Ubuntu, Mint · Fedora · Arch · NixOS · AppImage | 2.0.0 Pre-Release | [DEB, RPM, PKG, Nix, AppImage](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release) |
+
+Linux packages for 2.9.9 have not been built or tested yet, so Linux stays on 2.0.0.
+
+### Installing on Windows
+
+1. Close the launcher if it is running.
+2. Download and run `UrodLauncher-Setup-2.9.9.exe`. Windows may warn about an unknown publisher because packages are not Authenticode-signed yet; verify the file against `SHA256SUMS.txt`.
+3. Open **UrodLauncher** from the Start Menu. A new PowerShell or CMD window provides `urodlauncher --version`, `urodlauncher fixer` and `urodlauncher logs`.
+
+Updating from 2.2.x installs over the old version and keeps instances, worlds, accounts and settings. The game needs Java: the launcher finds installed versions and lets you choose a path in settings. WebView2 ships with Windows 10 and 11. Self-update is disabled for now.
+
+## Screenshots
+
+Every screenshot was taken in the installed 2.9.9 build on Windows.
+
+### Content section
+
+<p align="center"><a href="docs/screenshots/2.9.9/content.png"><img src="docs/screenshots/2.9.9/content.png" alt="Modrinth mod catalog in the UrodLauncher 2.9.9 content section" width="1000"></a></p>
+
+|  |  |
+| :---: | :---: |
+| <a href="docs/screenshots/2.9.9/project.png"><img src="docs/screenshots/2.9.9/project.png" alt="Sodium project page with compatibility and versions" width="490"></a><br>**Project page: compatibility and versions** | <a href="docs/screenshots/2.9.9/instance.png"><img src="docs/screenshots/2.9.9/instance.png" alt="Instance content and Minecraft log" width="490"></a><br>**Instance content and game log** |
+
+### Gallery and screenshot editor
+
+|  |  |
+| :---: | :---: |
+| <a href="docs/screenshots/2.9.9/gallery.png"><img src="docs/screenshots/2.9.9/gallery.png" alt="UrodLauncher 2.9.9 screenshot gallery" width="490"></a><br>**Gallery with instance filter** | <a href="docs/screenshots/2.9.9/editor.png"><img src="docs/screenshots/2.9.9/editor.png" alt="Screenshot editor with brush, shapes and colour picker" width="490"></a><br>**Editor: brush, shapes and colour picker** |
+
+### Accounts and settings
+
+|  |  |
+| :---: | :---: |
+| <a href="docs/screenshots/2.9.9/accounts.png"><img src="docs/screenshots/2.9.9/accounts.png" alt="Microsoft, Ely.by and offline accounts" width="490"></a><br>**Microsoft, Ely.by and offline accounts** | <a href="docs/screenshots/2.9.9/settings.png"><img src="docs/screenshots/2.9.9/settings.png" alt="Game window and memory settings" width="490"></a><br>**Window and memory settings** |
 
 ## Features
 
-- **Library:** custom Vanilla, Fabric, Forge, NeoForge and Quilt instances; game installation, launch and process stop.
-- **Modrinth:** content search, game/loader compatibility, mod installation and required dependencies.
-- **Gallery and news:** screenshots from instances, the YrodNews feed, article links and refresh.
-- **Settings:** Java, memory and instance options, persisted across restarts.
-- **Accounts and statistics:** multiple profiles, locally observed game time and launch history. Live Microsoft/Ely.by sign-in requires separate owner verification.
+- **Instances.** Vanilla, Fabric, Forge, NeoForge and Quilt; install, play, stop, rename, copy, delete and import `.mrpack`.
+- **Modrinth.** Search mods, modpacks, resource packs and shaders matched to your game version and loader, installed with required dependencies.
+- **Java and memory.** Detects installed Java, custom paths, a memory limit based on your RAM, window size and fullscreen per instance.
+- **Accounts.** Microsoft, Ely.by and offline profiles, playtime statistics and launch history.
+- **News.** The Gorod Urodov Telegram feed next to your library.
+- **Diagnostics.** A separate Debug Console window, `urodlauncher fixer` with a JSON report and `urodlauncher logs` in the terminal. Tokens and personal paths are kept out of reports.
 
-### Actual Windows 2.2.5 interface
+## Known limitations
 
-<p align="center"><img src="docs/screenshots/windows-2.2.5/debug-and-main.png" alt="Separate Debug Console alongside UrodLauncher 2.2.5" width="1000"></p>
+- Microsoft sign-in, token refresh, licensed launch and skin changes on Minecraft services were not tested for this release.
+- A full elevated MSI installation was not tested; its metadata and version were checked.
+- Packages are not Authenticode-signed; self-update stays disabled until project keys exist.
+- No Linux builds are published for 2.9.9.
 
-[Fixer, JSON export and game log screenshots](docs/RELEASE_NOTES_2.2.5.md#снимки-работающей-версии) were captured from the running installed version.
+## For developers
 
-### Actual Windows 2.0.1 interface
+You need Rust 1.95 MSVC and Visual Studio C++ Build Tools on Windows, Node.js 22+ and pnpm 10.30.3. Run `pnpm install --frozen-lockfile`, then `pnpm app:dev`. `pnpm app:build` produces the installers.
 
-<p align="center"><img src="docs/screenshots/windows-2.0.1/catalog.png" alt="Modrinth catalog in the installed native Windows 2.0.1 app" width="1000"></p>
+[Windows build](docs/WINDOWS-BUILD.md) · [Architecture](docs/backend/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Diagnostics](docs/DIAGNOSTICS.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Release process](docs/RELEASE.md)
 
-| Library                                                                                                   | Gallery                                                                                                   |
-| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/windows-2.0.1/library.png" alt="Installed launcher 2.0.1 library" width="520"> | <img src="docs/screenshots/windows-2.0.1/gallery.png" alt="Installed launcher 2.0.1 gallery" width="520"> |
+## Release history
 
-Captured from the real native window. Only the application content area is published, excluding account details and personal instances. The [Windows QA report](docs/WINDOWS-QA-REPORT.md) separates historical 2.0.0 adaptation results from new 2.0.1 regression checks.
+| Release | Highlights |
+| --- | --- |
+| [2.9.9 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.9.9-pre-release) | New interface, content section, screenshot gallery and editor. |
+| [2.2.5 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.5-pre-release) | Debug Console, Fixer, CLI and PATH fixes. |
+| [2.2.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.0-pre-release) | Vanilla, Fabric, Forge, NeoForge and Quilt instances, launch improvements. |
+| [2.0.1 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.1-pre-release) | Windows Native Edition: MSVC, NSIS and MSI. |
+| [2.0.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release) | New backend and Linux packages. |
+| [1.0.0](https://github.com/Yozekkk/urod-launcher/releases/tag/v1.0.0) | First Stable; [sources](https://github.com/Yozekkk/urod-launcher/tree/release-1.0.0). |
 
-<details>
-<summary>Other screens and interface history</summary>
+## Official promo
 
-These earlier captures used an isolated test profile. They document interface development and are not new Windows 2.0.1 test results.
+<p align="center"><strong>UrodLauncher 2.9.9 Pre-Release — Official Promo</strong></p>
+<p align="center"><a href="https://youtu.be/nso4jCQ3geQ"><img src="https://img.youtube.com/vi/nso4jCQ3geQ/maxresdefault.jpg" alt="Watch the UrodLauncher 2.9.9 Pre-Release promo on YouTube" width="860"></a></p>
+<p align="center"><a href="https://youtu.be/nso4jCQ3geQ">Watch on YouTube</a></p>
 
-| Library                                                                                             | Catalog                                                                                             |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/readme/library.png" alt="Historical native library capture" width="520"> | <img src="docs/screenshots/readme/catalog.png" alt="Historical native catalog capture" width="520"> |
+## Licence
 
-| Accounts                                                                                           | Settings                                                                                      |
-| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/readme/accounts.png" alt="Earlier test accounts interface" width="520"> | <img src="docs/screenshots/readme/settings.png" alt="Earlier settings interface" width="520"> |
-
-| Skins                                                                                      | Customization                                                                                              |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/readme/skins.png" alt="Historical skins interface" width="520"> | <img src="docs/screenshots/readme/customization.png" alt="Historical customization interface" width="520"> |
-
-</details>
-
-## Pre-release limitations
-
-MSI is built and its metadata validated; a full elevated installation was not verified in the local QA session. Microsoft OAuth, token refresh, Minecraft entitlement, Ely.by and licensed skin application are not claimed verified. Offline profiles do not grant a Minecraft license. Official community editions need genuine manifests. Package signing and launcher auto-update remain disabled until project keys are available. See the [2.2.5 release notes](docs/RELEASE_NOTES_2.2.5.md) for current verification and limitations.
-
-## History
-
-| Release                                                                                       | Milestone                                                                                                |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [1.0.0](https://github.com/Yozekkk/urod-launcher/releases/tag/v1.0.0)                         | Preserved Stable release; [source](https://github.com/Yozekkk/urod-launcher/tree/release-1.0.0).         |
-| [2.0.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release) | Backend separation, instance/content/process improvements and published Linux packages.                  |
-| [2.0.1 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.1-pre-release) | Windows Native Edition: MSVC, NSIS/MSI, DPI-aware window fitting and Java launch without extra consoles. |
-| [2.2.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.0-pre-release) | Vanilla/Fabric/Forge/NeoForge/Quilt instances and Minecraft launch improvements. |
-| [2.2.5 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.5-pre-release) | Separate Debug Console, Fixer, CLI and PATH repair. |
-
-[All releases](https://github.com/Yozekkk/urod-launcher/releases) · [CHANGELOG](CHANGELOG.md). Historical branches `release-1.0.0` and `release/1.0.0-figma-stable` are preserved.
-
-## Development
-
-Use Rust 1.95 MSVC and Visual Studio C++ Build Tools on Windows, Node.js 22+ and pnpm **10.30.3**. Start with `pnpm install --frozen-lockfile`, then `pnpm app:dev`. [Windows build](docs/WINDOWS-BUILD.md) · [Architecture](docs/backend/ARCHITECTURE.md) · [Release process](docs/RELEASE.md) · [Figma](docs/FIGMA_IMPLEMENTATION_MAP.md) · [Graphics provenance](docs/GRAPHICS_AUDIT.md).
-
-UrodLauncher is derived from [NCreate Launcher](https://github.com/Yozekkk/ncreate-launcher) and modified [Modrinth App](https://github.com/modrinth/code) components. Licensed under [GPL-3.0-only](LICENSE); authorship and required notices remain in [NOTICE.md](NOTICE.md) and [COPYING.md](COPYING.md). Not affiliated with Mojang or Microsoft.
+UrodLauncher is based on [NCreate Launcher](https://github.com/Yozekkk/ncreate-launcher) and modified components of [Modrinth App](https://github.com/modrinth/code). Licensed under [GPL-3.0-only](LICENSE); authorship and required notices are kept in [NOTICE.md](NOTICE.md) and [COPYING.md](COPYING.md). Not affiliated with Mojang or Microsoft.

@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.9.9 Pre-Release — new interface, content and screenshot editor
+
+- New shell: frameless window with its own controls, history buttons and account switcher; the sidebar lists the user's instances with icons, running state and a context menu.
+- Content section reworked: Mods, Modpacks, Resource packs and Shaders tabs, search with instance, version, loader and category filters, and a project page with compatibility and versions.
+- Instance page: content, files and single-player worlds, mod toggles, added files and the live Minecraft log next to Play. Modrinth project icons are requested in one batch.
+- Library search, sorting and filters by loader, version and state; redesigned accounts, statistics, settings and dialogs.
+- Screenshot gallery: instance filter, sorting, full-size viewer and show in folder.
+- Built-in screenshot editor: brush, eraser, blur, arrows, lines, rectangles, squares, ellipses, circles and triangles with optional fill, colour wheel with HEX, presets and recent colours, undo/redo and zoom. Save a copy, replace, export or copy to the clipboard.
+- Edited screenshots are limited to Full HD (1920 on the long side, 1080 on the short side) in the interface and again in Rust before writing; aspect ratio is kept, smaller images are not upscaled and originals change only through an explicit Replace.
+- New animations and micro-interactions for page transitions, menus, tooltips, toasts and dialogs.
+- Skins: animated 3D model, capes, Steve/Alex detection, editor and saved library, adapted from Modrinth App (see `NOTICE.md`).
+- Personal settings (theme, accent, font, scale, background, density) apply to every screen again.
+- Controls that had no implementation were removed instead of being shown disabled: synchronization, Java arguments and environment, launch commands, anonymous reports, cache clearing and the write limit.
+- Mod descriptions no longer show authors' HTML comments as text.
+- Version 2.9.9 across the app, Tauri, Cargo and Arch packaging.
+
+See [2.9.9 release notes](docs/RELEASE_NOTES_2.9.9.md).
+
 ## 2.2.5 Pre-Release — Windows Debug Console and Fixer
 
 - Separate, resizable Debug Console window with live sanitized frontend, backend, IPC and game events, filtering, copy and export.
