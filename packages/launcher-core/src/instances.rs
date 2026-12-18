@@ -218,6 +218,7 @@ impl Engine {
 			memory_mb: request.memory_mb,
 			window_width: request.window_width,
 			window_height: request.window_height,
+			fullscreen: request.fullscreen,
 			java_path: request.java_path,
 			directory: directory.to_string_lossy().into(),
 			icon: None,
@@ -290,6 +291,7 @@ impl Engine {
 		instance.memory_mb = request.memory_mb;
 		instance.window_width = request.window_width;
 		instance.window_height = request.window_height;
+		instance.fullscreen = request.fullscreen;
 		instance.java_path = request.java_path;
 		if let Err(error) = self.validate_instance_java(&instance).await {
 			if let Some(path) = &new_directory {
@@ -532,7 +534,7 @@ fn validate_create(r: &CreateInstance) -> Result<()> {
 		|| r.name.len() > 120
 		|| r.game_version.is_empty()
 		|| r.game_version.len() > 100
-		|| !(512..=65536).contains(&r.memory_mb)
+		|| !(512..=crate::resources::memory_budget().maximum_mb).contains(&r.memory_mb)
 		|| dimensions_invalid
 	{
 		return Err(Error::Invalid(

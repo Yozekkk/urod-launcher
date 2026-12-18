@@ -12,7 +12,7 @@ use urod_launcher::diagnostics;
 use urod_launcher_core::{
 	ContentInstall, ContentUpdate, CreateInstance, EditionAvailability, Engine, GameVersion,
 	InstalledContent, Instance, LaunchIdentity, Loader, LoaderVersion, Operation, Progress,
-	RunningGame, SearchRequest, SearchResult, UpdatePlan,
+	ProjectSummary, RunningGame, SearchRequest, SearchResult, UpdatePlan, World,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -497,6 +497,7 @@ pub async fn core_launch(
 			.settings
 			.window_width
 			.zip(snapshot.settings.window_height),
+		snapshot.settings.fullscreen,
 	);
 	tokio::pin!(launch);
 	let mut tick = tokio::time::interval(std::time::Duration::from_millis(500));
@@ -626,6 +627,47 @@ pub async fn core_open_folder(
 	app.opener()
 		.open_path(path.to_string_lossy().into_owned(), None::<&str>)
 		.map_err(|_| "Не удалось открыть папку".to_string())
+}
+#[tauri::command]
+pub async fn core_worlds(
+	window: tauri::WebviewWindow,
+	state: tauri::State<'_, AppState>,
+	instance_id: String,
+) -> Result<Vec<World>> {
+	engine(&window, &state)
+		.await?
+		.worlds(&instance_id)
+		.await
+		.map_err(core_error)
+}
+#[tauri::command]
+pub async fn core_open_world(
+	window: tauri::WebviewWindow,
+	app: tauri::AppHandle,
+	state: tauri::State<'_, AppState>,
+	instance_id: String,
+	folder: String,
+) -> Result<()> {
+	let path = engine(&window, &state)
+		.await?
+		.world_directory(&instance_id, &folder)
+		.await
+		.map_err(|_| "Папка мира не найдена".to_string())?;
+	app.opener()
+		.open_path(path.to_string_lossy().into_owned(), None::<&str>)
+		.map_err(|_| "Не удалось открыть папку мира".to_string())
+}
+#[tauri::command]
+pub async fn core_project_summaries(
+	window: tauri::WebviewWindow,
+	state: tauri::State<'_, AppState>,
+	project_ids: Vec<String>,
+) -> Result<Vec<ProjectSummary>> {
+	engine(&window, &state)
+		.await?
+		.project_summaries(&project_ids)
+		.await
+		.map_err(core_error)
 }
 #[tauri::command]
 pub async fn core_open_backup_folder(

@@ -91,6 +91,7 @@ impl Engine {
 				memory_mb: 4096,
 				window_width: None,
 				window_height: None,
+				fullscreen: None,
 				java_path: None,
 			})
 			.await?;

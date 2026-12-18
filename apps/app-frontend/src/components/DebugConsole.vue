@@ -17,7 +17,7 @@ type Event = {
 	message: string
 	duration_ms: number | null
 }
-const version = ref('2.2.5')
+const version = ref('2.9.9')
 const events = ref<Event[]>([])
 const query = ref('')
 const level = ref<Level | 'ALL'>('ALL')

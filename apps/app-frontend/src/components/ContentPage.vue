@@ -3,6 +3,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { operationTitle, operationMessage } from '../operation-labels'
 import AppIcon from './AppIcon.vue'
 import OperationPanel from './OperationPanel.vue'
+import InstanceIcon from './InstanceIcon.vue'
+import ProjectDetail from './catalog/ProjectDetail.vue'
+import ProjectRow from './catalog/ProjectRow.vue'
+import SelectMenu from './ui/SelectMenu.vue'
+import { usePageLoading } from '../loading-bar'
+import { notify } from '../notifications'
 import {
 	gameApi,
 	compatibleVersions,
@@ -19,7 +25,6 @@ import {
 } from '../game-api'
 import { operationPercent, type GameOperations } from '../game-operations'
 import { formatCount, parseLauncherRoute } from '../routes'
-import { renderProjectMarkdown } from '../project-markdown'
 
 const props = defineProps<{
 	detail: string | null
@@ -31,15 +36,15 @@ const query = ref('')
 const category = ref('')
 const gameVersion = ref('')
 const loader = ref('')
-const sort = ref('newest')
+const sort = ref('relevance')
 const offset = ref(0)
 const limit = 20
 const result = ref<SearchResult>({ hits: [], offset: 0, total_hits: 0 })
 const loading = ref(false)
 const detailLoading = ref(false)
+usePageLoading(computed(() => loading.value || detailLoading.value))
 const busy = ref(false)
 const error = ref('')
-const notice = ref('')
 const categories = ref<string[]>([])
 const gameVersions = ref<GameVersion[]>([])
 const instances = ref<Instance[]>([])
@@ -60,20 +65,22 @@ function dismissError() {
 function resetFilters() {
 	query.value = ''
 	category.value = ''
+	if (target.value) return applyInstanceFilter()
 	loader.value = ''
 	gameVersion.value = ''
 	void search(true)
 }
 function applyInstanceFilter() {
 	const instance = targetInstance.value
+	if (instance && kind.value === 'modpack') {
+		kind.value = 'mod'
+		void loadTaxonomy()
+	}
 	gameVersion.value = instance?.game_version || ''
 	loader.value =
 		kind.value !== 'mod' || instance?.loader === 'vanilla' ? '' : instance?.loader || ''
 	void search(true)
 }
-const dates = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', year: 'numeric' })
-const updatedAt = (value: string) =>
-	value && Number.isFinite(Date.parse(value)) ? dates.format(new Date(value)) : 'Дата не указана'
 const targetInstance = computed(() =>
 	instances.value.find((instance) => instance.id === target.value),
 )
@@ -97,8 +104,57 @@ const selectedVersionInfo = computed(() =>
 )
 const pageNumber = computed(() => Math.floor(offset.value / limit) + 1)
 const pages = computed(() => Math.max(1, Math.ceil(result.value.total_hits / limit)))
-const projectBody = computed(() => renderProjectMarkdown(project.value?.body || ''))
 const loaders: Loader[] = ['fabric', 'forge', 'neoforge', 'quilt']
+const kinds = computed(() =>
+	(
+		[
+			{ value: 'mod', label: 'Моды' },
+			{ value: 'modpack', label: 'Модпаки' },
+			{ value: 'resourcepack', label: 'Наборы ресурсов' },
+			{ value: 'shader', label: 'Шейдеры' },
+		] as const
+	).filter((item) => item.value !== 'modpack' || !target.value),
+)
+const sorts = [
+	{ value: 'newest', label: 'Сначала новые' },
+	{ value: 'relevance', label: 'По актуальности' },
+	{ value: 'downloads', label: 'По загрузкам' },
+	{ value: 'updated', label: 'По обновлению' },
+] as const
+const instanceOptions = computed(() => [
+	{ value: '', label: 'Все сборки' },
+	...instances.value.map((item) => ({ value: item.id, label: item.name })),
+])
+const versionOptions = computed(() => [
+	{ value: '', label: 'Все версии' },
+	...gameVersions.value.map((item) => ({ value: item.id, label: item.id })),
+])
+const loaderOptions = [
+	{ value: '', label: 'Все загрузчики' },
+	...loaders.map((value) => ({ value, label: loaderNames[value] })),
+]
+const categoryOptions = computed(() => [
+	{ value: '', label: 'Все категории' },
+	...categories.value.map((value) => ({ value, label: value })),
+])
+const filtered = computed(
+	() =>
+		!!query.value || !!category.value || (!target.value && (!!gameVersion.value || !!loader.value)),
+)
+/** Projects that the selected instance already contains. */
+const installed = ref(new Set<string>())
+async function loadInstalled() {
+	const id = target.value
+	const content = id ? await gameApi.content(id).catch(() => []) : []
+	if (alive && id === target.value)
+		installed.value = new Set(content.flatMap((item) => item.project_id || []))
+}
+// Typing searches by itself; every other filter searches at once.
+let typing: ReturnType<typeof setTimeout> | undefined
+function typed() {
+	clearTimeout(typing)
+	typing = setTimeout(() => void search(true), 350)
+}
 function isContentKind(value: string): value is ContentKind {
 	return value === 'mod' || value === 'modpack' || value === 'resourcepack' || value === 'shader'
 }
@@ -113,7 +169,7 @@ function syncFilters() {
 	category.value = params.get('category') || ''
 	gameVersion.value = params.get('version') || ''
 	loader.value = params.get('loader') || ''
-	sort.value = params.get('sort') || (params.get('instance') ? 'relevance' : 'newest')
+	sort.value = params.get('sort') || 'relevance'
 	offset.value = Math.max(0, Number.parseInt(params.get('offset') || '0', 10) || 0)
 	target.value = params.get('instance') || ''
 }
@@ -124,12 +180,13 @@ function filterHash(detail: string | null = null) {
 	if (category.value) params.set('category', category.value)
 	if (gameVersion.value) params.set('version', gameVersion.value)
 	if (loader.value) params.set('loader', loader.value)
-	if (sort.value !== 'newest') params.set('sort', sort.value)
+	if (sort.value !== 'relevance') params.set('sort', sort.value)
 	if (offset.value) params.set('offset', String(offset.value))
 	if (target.value) params.set('instance', target.value)
 	return `#/content${detail ? `/${detail}` : ''}${params.size ? `?${params}` : ''}`
 }
 async function search(reset = false) {
+	clearTimeout(typing)
 	if (reset) offset.value = 0
 	const generation = ++searchGeneration
 	loading.value = true
@@ -239,7 +296,7 @@ async function install() {
 					)
 		await props.operations.track(jobId)
 		installDialog.value?.close()
-		notice.value = 'Установка началась. Файлы и зависимости проверяет лаунчер.'
+		notify({ type: 'info', text: 'Установка началась. Файлы проверяются по хешам.' })
 	} catch (reason) {
 		error.value = displayError(reason)
 	} finally {
@@ -249,6 +306,7 @@ async function install() {
 async function changePage(delta: number) {
 	offset.value = Math.max(0, offset.value + delta * limit)
 	await search()
+	document.getElementById('main-content')?.scrollTo({ top: 0 })
 }
 function openInstallDialog() {
 	selectedHit.value = null
@@ -258,7 +316,10 @@ async function openTargetFolder() {
 	if (!targetInstance.value) return
 	try {
 		await gameApi.openFolder(targetInstance.value.id)
-		notice.value = 'Открыта папка сборки. Добавьте файлы вручную и обновите список.'
+		notify({
+			type: 'info',
+			text: 'Открыта папка сборки. После добавления файлов обновите список на её странице.',
+		})
 	} catch (reason) {
 		error.value = displayError(reason)
 	}
@@ -273,7 +334,15 @@ function onHash() {
 		else void search()
 	}
 }
+// A finished job may have added projects to the selected instance.
+watch(
+	() => props.operations.active.value.length,
+	(count, previous) => {
+		if (count < previous) void loadInstalled()
+	},
+)
 watch(target, () => {
+	void loadInstalled()
 	selectedVersion.value = availableVersions.value[0]?.id || ''
 })
 watch(
@@ -314,6 +383,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
 	alive = false
+	clearTimeout(typing)
 	searchGeneration++
 	detailGeneration++
 	window.removeEventListener('hashchange', onHash)
@@ -321,38 +391,81 @@ onUnmounted(() => {
 </script>
 
 <template>
-	<section class="page content-page" :class="{ 'figma-instance-gallery': !!target && !detail }">
-		<div class="page-heading">
-			<div>
-				<h1>{{ detail && project ? project.title : 'Каталог' }}</h1>
-				<p v-if="detail" class="page-intro">
-					{{
-						detail
-							? 'Выбери совместимую версию и сборку для установки.'
-							: 'Найди моды и готовые сборки для своего Minecraft.'
-					}}
-				</p>
+	<section class="catalog" :class="{ 'catalog-project': !!detail }">
+		<header v-if="!detail" class="catalog-head">
+			<nav role="tablist" aria-label="Тип контента">
+				<button
+					v-for="item in kinds"
+					:key="item.value"
+					role="tab"
+					:aria-selected="kind === item.value"
+					@click="setKind(item.value)"
+				>
+					{{ item.label }}
+				</button>
+			</nav>
+			<form @submit.prevent="search(true)">
+				<input
+					v-model="query"
+					type="search"
+					aria-label="Поиск проектов"
+					placeholder="Поиск"
+					autocomplete="off"
+					@input="typed"
+					@keydown.esc="resetFilters"
+				/>
+				<button v-if="target" type="button" @click="openTargetFolder">
+					<img src="/figma/8c998.svg" width="15" height="15" alt="" />Добавить файлы
+				</button>
+				<button class="primary">
+					<img src="/figma/02d89.svg" width="15" height="15" alt="" />Найти проекты
+				</button>
+			</form>
+			<div class="catalog-filters">
+				<SelectMenu
+					v-model="sort"
+					label="Сортировка"
+					:options="sorts"
+					@update:model-value="search(true)"
+				/>
+				<SelectMenu
+					v-model="target"
+					label="Сборка"
+					:options="instanceOptions"
+					neutral=""
+					@update:model-value="applyInstanceFilter"
+				/>
+				<template v-if="!target">
+					<SelectMenu
+						v-model="gameVersion"
+						label="Версия Minecraft"
+						:options="versionOptions"
+						neutral=""
+						@update:model-value="search(true)"
+					/>
+					<SelectMenu
+						v-if="kind === 'mod' || kind === 'modpack'"
+						v-model="loader"
+						label="Загрузчик"
+						:options="loaderOptions"
+						neutral=""
+						@update:model-value="search(true)"
+					/>
+				</template>
+				<SelectMenu
+					v-model="category"
+					label="Категория"
+					:options="categoryOptions"
+					neutral=""
+					@update:model-value="search(true)"
+				/>
+				<Transition name="fade">
+					<button v-if="filtered" class="library-reset" @click="resetFilters">
+						<AppIcon name="close" :size="12" />Сбросить
+					</button>
+				</Transition>
 			</div>
-			<a v-if="detail" class="button secondary" href="#/library"
-				><AppIcon name="folder" :size="18" />Моя библиотека</a
-			>
-		</div>
-		<div v-if="!detail && !target" class="figma-gallery-controls">
-			<label for="gallery-instance">Сборка</label>
-			<select id="gallery-instance" v-model="target" @change="applyInstanceFilter">
-				<option value="">Все</option>
-				<option v-for="instance in instances" :key="instance.id" :value="instance.id">
-					{{ instance.name }}
-				</option>
-			</select>
-			<label for="gallery-sort">Сортировка</label>
-			<select id="gallery-sort" v-model="sort" @change="search(true)">
-				<option value="newest">Сначала новые</option>
-				<option value="relevance">По релевантности</option>
-				<option value="downloads">По загрузкам</option>
-				<option value="updated">По обновлению</option>
-			</select>
-		</div>
+		</header>
 		<div
 			v-if="(error || operations.error.value) && !installDialog?.open"
 			class="banner error inline-banner"
@@ -360,12 +473,6 @@ onUnmounted(() => {
 		>
 			{{ error || operations.error.value
 			}}<button class="icon-button" aria-label="Закрыть сообщение" @click="dismissError">
-				<AppIcon name="close" :size="16" />
-			</button>
-		</div>
-		<div v-if="notice" class="banner inline-banner" role="status">
-			{{ notice
-			}}<button class="icon-button" aria-label="Закрыть сообщение" @click="notice = ''">
 				<AppIcon name="close" :size="16" />
 			</button>
 		</div>
@@ -381,122 +488,12 @@ onUnmounted(() => {
 			@cancel="operations.cancel(job.id)"
 		/>
 		<template v-if="!detail">
-			<div v-if="target" class="figma-project-browser">
-				<nav aria-label="Тип контента">
-					<button :class="{ selected: kind === 'mod' }" @click="setKind('mod')">Моды</button>
-					<button :class="{ selected: kind === 'resourcepack' }" @click="setKind('resourcepack')">
-						Наборы ресурсов
-					</button>
-					<button disabled title="Каталог датапаков пока недоступен">Дата паки</button>
-					<button :class="{ selected: kind === 'shader' }" @click="setKind('shader')">
-						шейдеры
-					</button>
-				</nav>
-				<div class="figma-project-browser-search">
-					<form @submit.prevent="search(true)">
-						<input
-							v-model="query"
-							type="search"
-							aria-label="Поиск проектов"
-							placeholder="Поиск"
-						/><button><img src="/figma/02d89.svg" alt="" />Найти проекты</button>
-					</form>
-					<button class="figma-project-browser-folder" @click="openTargetFolder">
-						<img src="/figma/8c998.svg" alt="" />Добавить файлы
-					</button>
-				</div>
-				<select v-model="sort" aria-label="Сортировка проектов" @change="search(true)">
-					<option value="relevance">Сортировать по: Актуальности</option>
-					<option value="downloads">Сортировать по: Загрузкам</option>
-					<option value="updated">Сортировать по: Обновлению</option>
-					<option value="newest">Сортировать по: Новизне</option>
-				</select>
-			</div>
-			<details class="gallery-advanced">
-				<summary aria-label="Поиск и фильтры" title="Поиск и фильтры">
-					<img src="/figma/02d89.svg" width="12" height="12" alt="" />
-				</summary>
-				<div class="content-tabs" role="tablist" aria-label="Тип контента">
-					<button
-						role="tab"
-						:aria-selected="kind === 'mod'"
-						:class="{ active: kind === 'mod' }"
-						@click="setKind('mod')"
-					>
-						Моды</button
-					><button
-						role="tab"
-						:aria-selected="kind === 'modpack'"
-						:class="{ active: kind === 'modpack' }"
-						@click="setKind('modpack')"
-					>
-						Модпаки</button
-					><button
-						role="tab"
-						:aria-selected="kind === 'resourcepack'"
-						:class="{ active: kind === 'resourcepack' }"
-						@click="setKind('resourcepack')"
-					>
-						Наборы ресурсов</button
-					><button
-						role="tab"
-						:aria-selected="kind === 'shader'"
-						:class="{ active: kind === 'shader' }"
-						@click="setKind('shader')"
-					>
-						Шейдеры</button
-					><span>Данные каталога · Modrinth</span>
-				</div>
-				<form class="content-search" @submit.prevent="search(true)">
-					<label class="sr-only" for="content-query">Поиск контента</label
-					><input
-						id="content-query"
-						v-model="query"
-						name="content-query"
-						autocomplete="off"
-						:placeholder="
-							kind === 'modpack' ? 'Найти готовую сборку…' : 'Найти совместимый контент…'
-						"
-					/><button class="button primary"><AppIcon name="arrow" :size="18" />Найти</button>
-				</form>
-				<div class="search-filters">
-					<div>
-						<label for="content-version">Minecraft</label
-						><select id="content-version" v-model="gameVersion" @change="search(true)">
-							<option value="">Все версии</option>
-							<option v-for="version in gameVersions" :key="version.id" :value="version.id">
-								{{ version.id }}
-							</option>
-						</select>
-					</div>
-					<div>
-						<label for="content-loader">Загрузчик</label
-						><select id="content-loader" v-model="loader" @change="search(true)">
-							<option value="">Любой</option>
-							<option v-for="item in loaders" :key="item" :value="item">
-								{{ loaderNames[item] }}
-							</option>
-						</select>
-					</div>
-					<div>
-						<label for="content-category">Категория</label
-						><select id="content-category" v-model="category" @change="search(true)">
-							<option value="">Все категории</option>
-							<option v-for="item in categories" :key="item" :value="item">{{ item }}</option>
-						</select>
-					</div>
-				</div>
-			</details>
-			<div class="search-result-heading">
-				<span>{{ loading ? 'Ищем проекты…' : `Найдено: ${formatCount(result.total_hits)}` }}</span
-				><span>{{
-					kind === 'modpack'
-						? 'Готовые сборки для отдельных профилей'
-						: 'Совместимость проверяется перед установкой'
-				}}</span>
-			</div>
-			<div v-if="loading" class="section-loading content-loading" role="status">
-				<span class="spinner" />Загружаем каталог…
+			<p class="catalog-count" role="status">
+				{{ loading ? 'Ищем проекты…' : `Найдено: ${formatCount(result.total_hits)}` }}
+				<span>Modrinth</span>
+			</p>
+			<div v-if="loading && !result.hits.length" class="catalog-list" aria-hidden="true">
+				<i v-for="index in 6" :key="index" class="catalog-skeleton" />
 			</div>
 			<div v-else-if="error && !result.hits.length" class="empty-state compact-empty">
 				<AppIcon name="wifi" :size="35" />
@@ -512,154 +509,65 @@ onUnmounted(() => {
 				<p>Попробуй другой запрос или убери часть фильтров.</p>
 				<button class="button secondary" @click="resetFilters">Сбросить фильтры</button>
 			</div>
-			<div v-else-if="target" class="figma-project-list">
-				<article v-for="hit in result.hits" :key="hit.project_id" class="figma-project-row">
-					<a :href="filterHash(hit.project_id)" class="figma-project-row-icon"
-						><img
-							v-if="hit.icon_url?.startsWith('https://')"
-							:src="hit.icon_url"
-							alt=""
-							loading="lazy"
-					/></a>
-					<div class="figma-project-row-copy">
-						<a :href="filterHash(hit.project_id)">{{ hit.title }}</a
-						><small>by {{ hit.author }}</small>
-						<p>{{ hit.description }}</p>
-					</div>
-					<div class="figma-project-row-actions">
-						<button :disabled="busy || detailLoading" @click="prepareInstall(hit)">
-							+ Установить</button
-						><small>{{ formatCount(hit.downloads) }} загрузок</small
-						><small>{{ updatedAt(hit.date_modified) }}</small>
-					</div>
-				</article>
+			<div v-else class="catalog-list" :class="{ stale: loading }" :aria-busy="loading">
+				<ProjectRow
+					v-for="hit in result.hits"
+					:key="hit.project_id"
+					:hit="hit"
+					:href="filterHash(hit.project_id)"
+					:busy="busy || detailLoading"
+					:installed="installed.has(hit.project_id)"
+					:game-version="gameVersion"
+					@install="prepareInstall(hit)"
+				/>
 			</div>
-			<div v-else class="project-grid">
-				<article v-for="hit in result.hits" :key="hit.project_id" class="project-card">
-					<div class="project-card-header">
-						<a :href="filterHash(hit.project_id)" tabindex="-1" aria-hidden="true"
-							><img
-								v-if="hit.icon_url?.startsWith('https://')"
-								:src="hit.icon_url"
-								width="54"
-								height="54"
-								alt=""
-								loading="lazy"
-						/></a>
-						<div>
-							<a class="project-title" :href="filterHash(hit.project_id)">{{ hit.title }}</a>
-							<p>Автор: {{ hit.author }}</p>
-						</div>
-					</div>
-					<p class="project-description">{{ hit.description }}</p>
-					<div class="project-tags">
-						<span v-for="tag in hit.categories.slice(0, 3)" :key="tag">{{ tag }}</span
-						><span v-if="hit.versions.length">{{
-							gameVersion && hit.versions.includes(gameVersion)
-								? gameVersion
-								: hit.versions[hit.versions.length - 1]
-						}}</span
-						><span v-if="hit.versions.length > 1" :title="hit.versions.join(', ')"
-							>+{{ hit.versions.length - 1 }} версий</span
-						>
-					</div>
-					<div class="project-meta">
-						<span>{{ formatCount(hit.downloads) }} загрузок</span
-						><span>{{ updatedAt(hit.date_modified) }}</span>
-					</div>
-					<div class="project-card-actions">
-						<a class="button subtle" :href="filterHash(hit.project_id)">Подробнее</a
-						><button
-							class="button secondary"
-							:disabled="busy || detailLoading"
-							@click="prepareInstall(hit)"
-						>
-							<AppIcon name="plus" :size="16" />Установить
-						</button>
-					</div>
-				</article>
-			</div>
-			<nav v-if="pages > 1 && !loading" class="pagination" aria-label="Страницы каталога">
-				<button class="button subtle" :disabled="offset === 0" @click="changePage(-1)">Назад</button
+			<nav
+				v-if="pages > 1 && result.hits.length"
+				class="catalog-pages"
+				aria-label="Страницы каталога"
+			>
+				<button class="settings-button" :disabled="loading || offset === 0" @click="changePage(-1)">
+					Назад</button
 				><span>{{ pageNumber }} / {{ pages }}</span
 				><button
-					class="button subtle"
-					:disabled="offset + limit >= result.total_hits"
+					class="settings-button"
+					:disabled="loading || offset + limit >= result.total_hits"
 					@click="changePage(1)"
 				>
-					Далее<AppIcon name="arrow" :size="16" />
+					Далее
 				</button>
 			</nav>
+			<a v-if="targetInstance" class="catalog-target" :href="`#/library/${targetInstance.id}`">
+				<InstanceIcon :src="targetInstance.icon" />
+				<span
+					><strong>{{ targetInstance.name }}</strong
+					><small
+						>{{ loaderNames[targetInstance.loader] }} {{ targetInstance.game_version }}</small
+					></span
+				>
+			</a>
 		</template>
 		<template v-else>
-			<a class="back-link" :href="filterHash()"
-				><AppIcon name="arrow" :size="16" />Вернуться к каталогу</a
+			<a class="catalog-back" :href="filterHash()"
+				><AppIcon name="arrow" :size="14" />Вернуться к каталогу</a
 			>
-			<div v-if="detailLoading" class="section-loading" role="status">
-				<span class="spinner" />Загружаем проект и версии…
+			<div v-if="detailLoading" class="catalog-list" role="status" aria-label="Загружаем проект">
+				<i class="catalog-skeleton" /><i class="catalog-skeleton tall" />
 			</div>
-			<template v-else-if="project"
-				><div class="project-detail-hero">
-					<img
-						v-if="project.icon_url?.startsWith('https://')"
-						:src="project.icon_url"
-						width="96"
-						height="96"
-						alt="Иконка проекта"
-					/><span v-else class="project-icon-fallback"><AppIcon name="game" :size="40" /></span>
-					<div>
-						<span class="quiet-badge">{{
-							project.project_type === 'modpack'
-								? 'Модпак'
-								: project.project_type === 'resourcepack'
-									? 'Набор ресурсов'
-									: project.project_type === 'shader'
-										? 'Шейдер'
-										: 'Мод'
-						}}</span>
-						<p>{{ project.description }}</p>
-						<small
-							>{{ formatCount(project.downloads) }} загрузок · Обновлён
-							{{ updatedAt(project.updated) }}</small
-						>
-					</div>
-					<button
-						class="button primary"
-						:disabled="busy || !versions.length"
-						@click="openInstallDialog"
-					>
-						<AppIcon name="plus" :size="18" />Установить
-					</button>
-				</div>
-				<div class="project-detail-layout">
-					<div class="project-body">
-						<h2>О проекте</h2>
-						<!-- Only tag-allowlisted, attribute-free DOMPurify output reaches this surface. -->
-						<!-- eslint-disable-next-line vue/no-v-html -->
-						<div v-if="projectBody" class="project-markdown" v-html="projectBody" />
-						<p v-else>{{ project.description }}</p>
-					</div>
-					<aside class="project-compatibility">
-						<h2>Совместимость</h2>
-						<h3>Minecraft</h3>
-						<div class="project-tags">
-							<span v-for="version in project.game_versions" :key="version">{{ version }}</span>
-						</div>
-						<h3>Загрузчики</h3>
-						<div class="project-tags">
-							<span v-for="item in project.loaders" :key="item">{{ item }}</span>
-						</div>
-						<h3>Версии проекта</h3>
-						<ul>
-							<li v-for="version in versions.slice(0, 12)" :key="version.id">
-								<strong>{{ version.version_number }}</strong
-								><span>{{ version.game_versions.join(', ') }}</span
-								><small>{{ version.version_type }}</small>
-							</li>
-						</ul>
-					</aside>
-				</div></template
-			>
+			<ProjectDetail
+				v-else-if="project"
+				:project="project"
+				:versions="versions"
+				:busy="busy"
+				@install="openInstallDialog"
+			/>
+			<div v-else class="empty-state compact-empty">
+				<AppIcon name="wifi" :size="35" />
+				<h2>Проект не загрузился</h2>
+				<button class="button secondary" @click="loadProject(detail)">
+					Повторить<AppIcon name="refresh" :size="16" />
+				</button>
+			</div>
 		</template>
 		<dialog
 			ref="installDialog"
@@ -674,7 +582,6 @@ onUnmounted(() => {
 			>
 				<AppIcon name="close" />
 			</button>
-			<p class="eyebrow">ПРОВЕРЕННЫЙ КОНТЕНТ</p>
 			<h2 id="install-content-title">
 				{{ project?.title || selectedHit?.title || 'Установить проект' }}
 			</h2>
@@ -772,3 +679,190 @@ onUnmounted(() => {
 		</dialog>
 	</section>
 </template>
+
+<style scoped>
+.catalog {
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
+	padding: 15px 34px 0 35px;
+}
+.catalog-head nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 19px;
+	margin-bottom: 10px;
+}
+.catalog-head nav button {
+	position: relative;
+	padding: 2px 0 4px;
+	border: 0;
+	background: none;
+	color: var(--figma-muted);
+	font:
+		400 calc(14px * var(--ui-text, 1)) var(--ui-font),
+		sans-serif;
+	cursor: pointer;
+	transition: color var(--motion-base);
+}
+.catalog-head nav button::after {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	height: 1.5px;
+	border-radius: 2px;
+	background: currentColor;
+	content: '';
+	transform: scaleX(0);
+	transition: transform var(--motion-slow) var(--ease-out-expo);
+}
+.catalog-head nav button:hover {
+	color: var(--figma-text);
+}
+.catalog-head nav button[aria-selected='true'] {
+	color: var(--figma-accent);
+}
+.catalog-head nav button[aria-selected='true']::after {
+	transform: none;
+}
+.catalog-head form {
+	display: flex;
+	gap: 10px;
+}
+.catalog-head form input {
+	flex: 1;
+	min-width: 0;
+	height: 26px;
+	padding: 0 12px;
+	border: 1px solid transparent;
+	border-radius: calc(20px * var(--ui-round, 1));
+	background: var(--figma-control);
+	color: var(--figma-text);
+	font-size: calc(12px * var(--ui-text, 1));
+}
+.catalog-head form input:focus {
+	border-color: var(--figma-accent);
+	outline: none;
+}
+.catalog-head form button {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 9px;
+	height: 26px;
+	padding: 0 16px;
+	border: 0;
+	border-radius: calc(10px * var(--ui-round, 1));
+	background: var(--figma-control);
+	color: var(--tone-label);
+	font:
+		400 calc(11px * var(--ui-text, 1)) var(--ui-font),
+		sans-serif;
+	cursor: pointer;
+	transition:
+		background-color var(--motion-base),
+		transform var(--motion-base);
+}
+.catalog-head form button:hover {
+	background: var(--tone-raised);
+}
+.catalog-head form button.primary {
+	background: var(--figma-accent);
+	color: #fff;
+}
+.catalog-head form button.primary:hover {
+	background: var(--tone-accent-hover);
+}
+.catalog-head form button:active {
+	transform: scale(0.97);
+}
+.catalog-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 9px;
+}
+.catalog-count {
+	display: flex;
+	justify-content: space-between;
+	margin: 14px 2px 8px;
+	color: var(--figma-muted);
+	font-size: calc(11px * var(--ui-text, 1));
+}
+.catalog-list {
+	display: grid;
+	gap: 10px;
+	transition: opacity var(--motion-base);
+}
+.catalog-list.stale {
+	opacity: 0.45;
+}
+.catalog-skeleton {
+	height: 80px;
+	border-radius: calc(10px * var(--ui-round, 1));
+	background: var(--figma-control);
+	animation: skeleton-pulse 2.7s ease-in-out infinite;
+}
+.catalog-skeleton.tall {
+	height: 260px;
+}
+.catalog-pages {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	margin-top: 18px;
+	color: var(--figma-muted);
+	font-size: calc(12px * var(--ui-text, 1));
+}
+.catalog::after {
+	flex: none;
+	height: 24px;
+	content: '';
+}
+.catalog-target {
+	position: sticky;
+	z-index: 2;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: auto -2px 0;
+	padding: 22px 2px 18px;
+	background: linear-gradient(transparent, var(--figma-panel) 28%);
+}
+.catalog-target :deep(img) {
+	width: 43px;
+	height: 43px;
+	border-radius: calc(10px * var(--ui-round, 1));
+	object-fit: cover;
+}
+.catalog-target strong,
+.catalog-target small {
+	display: block;
+	font-size: calc(16px * var(--ui-text, 1));
+	font-weight: 400;
+	line-height: 18px;
+}
+.catalog-target small {
+	color: var(--figma-muted);
+	font-size: calc(13px * var(--ui-text, 1));
+}
+.catalog-back {
+	display: inline-flex;
+	align-items: center;
+	align-self: flex-start;
+	gap: 8px;
+	margin: 6px 0 14px;
+	color: var(--figma-muted);
+	font-size: calc(12px * var(--ui-text, 1));
+	transition: color var(--motion-base);
+}
+.catalog-back:hover {
+	color: var(--figma-text);
+}
+.catalog-back svg {
+	transform: rotate(180deg);
+}
+</style>

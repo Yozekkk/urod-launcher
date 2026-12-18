@@ -38,6 +38,8 @@ pub struct Instance {
 	pub window_width: Option<u32>,
 	#[serde(default)]
 	pub window_height: Option<u32>,
+	#[serde(default)]
+	pub fullscreen: Option<bool>,
 	pub java_path: Option<String>,
 	pub directory: String,
 	#[serde(default)]
@@ -61,10 +63,12 @@ pub struct CreateInstance {
 	#[serde(default)]
 	pub window_height: Option<u32>,
 	#[serde(default)]
+	pub fullscreen: Option<bool>,
+	#[serde(default)]
 	pub java_path: Option<String>,
 }
 fn default_memory() -> u32 {
-	4096
+	crate::resources::memory_budget().maximum_mb.min(4096)
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct InstalledContent {
@@ -269,6 +273,14 @@ pub struct UpdatePlan {
 	pub download_bytes: u64,
 }
 
+/// Title and icon of a Modrinth project for lists of installed content.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ProjectSummary {
+	pub id: String,
+	pub slug: String,
+	pub title: String,
+	pub icon_url: Option<String>,
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GameVersion {
 	pub id: String,

@@ -5,6 +5,14 @@ use crate::{
 };
 
 #[tauri::command]
+pub(crate) fn system_memory_budget(
+	window: tauri::WebviewWindow,
+) -> Result<urod_launcher_core::resources::MemoryBudget> {
+	local(&window)?;
+	Ok(urod_launcher_core::resources::memory_budget())
+}
+
+#[tauri::command]
 pub(crate) async fn save_settings(
 	window: tauri::WebviewWindow,
 	state: tauri::State<'_, AppState>,

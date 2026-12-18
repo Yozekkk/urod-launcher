@@ -39,3 +39,32 @@ Local playtime checkpoints in packages/launcher-core/src/statistics.rs adapt the
 monotonic process timing in Modrinth packages/app-lib/src/state/process.rs at the
 same revision, Copyright Rinth, Inc. and contributors, GPL-3.0-only. Persistence
 and per-account aggregation are UrodLauncher adaptations.
+
+Interface redesign, December 2026 (unreleased). The following files contain or adapt
+Modrinth App code, Copyright Rinth, Inc. and contributors, GPL-3.0-only, taken from
+https://github.com/modrinth/code at 85152a911e0b7850f758339d1ccd7560364c82a4
+(2026-12-16) and modified for UrodLauncher. Each file repeats its own source path.
+
+- Skin rendering, `apps/app-frontend/src/skins/*`, `components/skins/*`,
+  `components/SkinsPage.vue`: `packages/ui/src/composables/skin-rendering/*`,
+  `packages/ui/src/components/skin/*`, `packages/ui/src/utils/webgl/skin-rendering.ts`,
+  `apps/app-frontend/src/pages/Skins.vue`,
+  `apps/app-frontend/src/components/ui/skin/EditSkinModal.vue`,
+  `apps/app-frontend/src/helpers/skins.ts`; player models from
+  `packages/assets/models/{classic,slim}-player.gltf`, repacked as GLB.
+- Skin service, `apps/app/src/skin_texture.rs`, `skin_profile.rs`, `skin_library.rs`:
+  `packages/modrinth-skin-rendering/src/texture.rs`,
+  `packages/app-lib/src/api/minecraft_skins.rs`,
+  `packages/app-lib/src/api/minecraft_skins/png_util.rs`,
+  `packages/app-lib/src/state/minecraft_skins/mojang_api.rs`.
+- Shell, menus, notifications, dialogs and motion,
+  `components/{shell,ui,library}/*`, `instance-menu.ts`, `notifications.ts`,
+  `shell.css`: `apps/app-frontend/src/components/ui/QuickInstanceSwitcher.vue`,
+  `components/ui/NavButton.vue`, `features/instances/use-instance-menu.ts`,
+  `app/shell/title-bar/window-controls.vue`, and in `packages/ui/src/components`
+  `base/buttons/ContextMenu.vue`, `base/{LoadingBar,PageLoadingBar,ReadyTransition}.vue`,
+  `modal/NewModal.vue`, `nav/NotificationPanel.vue`.
+- World list fields in `packages/launcher-core/src/worlds.rs` follow
+  `packages/app-lib/src/api/worlds.rs`; the bounded NBT reader is original.
+
+Modrinth names, logos, default skin packs and other artwork are not included.

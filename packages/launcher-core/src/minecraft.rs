@@ -618,7 +618,7 @@ impl Engine {
 		identity: LaunchIdentity,
 		java_paths: &std::collections::BTreeMap<u32, String>,
 	) -> Result<RunningGame> {
-		self.launch_with_options(instance_id, identity, java_paths, None)
+		self.launch_with_options(instance_id, identity, java_paths, None, None)
 			.await
 	}
 	pub async fn launch_with_options(
@@ -627,14 +627,21 @@ impl Engine {
 		identity: LaunchIdentity,
 		java_paths: &std::collections::BTreeMap<u32, String>,
 		window_size: Option<(u32, u32)>,
+		fullscreen: Option<bool>,
 	) -> Result<RunningGame> {
 		let _guard = self.mutation.lock().await;
 		self.ensure_stopped(instance_id).await?;
 		let mut instance = self.instance(instance_id).await?;
+		if instance.memory_mb > crate::resources::memory_budget().maximum_mb {
+			return Err(Error::Invalid(
+				"Minecraft RAM exceeds the safe limit for this computer".into(),
+			));
+		}
 		let window_size = instance
 			.window_width
 			.zip(instance.window_height)
 			.or(window_size);
+		let fullscreen = instance.fullscreen.or(fullscreen);
 		if instance.status != "ready" {
 			return Err(Error::Invalid(
 				"install Minecraft before launching this instance".into(),
@@ -779,7 +786,6 @@ impl Engine {
 			// from ModLauncher's module discovery.
 			ignore_vanilla_client_module(&mut jvm, &instance.game_version);
 		}
-		jvm.push(format!("-Xmx{}M", instance.memory_mb));
 		if let Some(agent) = identity.authlib_injector.as_ref() {
 			if !Path::new(&agent).is_file() {
 				return Err(Error::Invalid("Ely.by authlib-injector is missing".into()));
@@ -811,6 +817,13 @@ impl Engine {
 		if let Some((width, height)) = window_size {
 			apply_window_size(&mut game, width, height);
 		}
+		if let Some(fullscreen) = fullscreen {
+			apply_fullscreen_option(
+				Path::new(&instance.directory).join("options.txt"),
+				fullscreen,
+			)
+			.await?;
+		}
 		if let Some(logging) = info
 			.logging
 			.as_ref()
@@ -821,6 +834,8 @@ impl Engine {
 			let log_config = runtime.join("log-configs").join(&file.id);
 			jvm.push(argument.replace("${path}", &log_config.to_string_lossy()));
 		}
+		jvm.retain(|argument| !argument.starts_with("-Xmx"));
+		jvm.push(format!("-Xmx{}M", instance.memory_mb));
 		let logs = self.instance_path(instance_id)?.join("logs");
 		tokio::fs::create_dir_all(&logs).await?;
 		let log_path = logs.join(format!(
@@ -1234,6 +1249,51 @@ fn apply_window_size(args: &mut Vec<String>, width: u32, height: u32) {
 	args.extend(["--height".into(), height.to_string()]);
 }
 
+async fn apply_fullscreen_option(path: std::path::PathBuf, fullscreen: bool) -> Result<()> {
+	let original = match tokio::fs::read_to_string(&path).await {
+		Ok(text) => text,
+		Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+		Err(error) => return Err(error.into()),
+	};
+	let updated = fullscreen_options_text(&original, fullscreen);
+	if updated != original {
+		let temporary = path.with_file_name(format!("options.txt.{}.tmp", uuid::Uuid::new_v4()));
+		tokio::fs::write(&temporary, updated).await?;
+		if let Err(error) = tokio::fs::rename(&temporary, path).await {
+			let _ = tokio::fs::remove_file(temporary).await;
+			return Err(error.into());
+		}
+	}
+	Ok(())
+}
+
+fn fullscreen_options_text(original: &str, fullscreen: bool) -> String {
+	let value = if fullscreen { "true" } else { "false" };
+	let mut updated = String::with_capacity(original.len() + 16);
+	let mut found = false;
+	for line in original.split_inclusive('\n') {
+		let content = line.trim_end_matches(['\r', '\n']);
+		if content.starts_with("fullscreen:") {
+			found = true;
+			let ending = &line[content.len()..];
+			updated.push_str("fullscreen:");
+			updated.push_str(value);
+			updated.push_str(ending);
+		} else {
+			updated.push_str(line);
+		}
+	}
+	if !found {
+		if !updated.is_empty() && !updated.ends_with('\n') {
+			updated.push('\n');
+		}
+		updated.push_str("fullscreen:");
+		updated.push_str(value);
+		updated.push('\n');
+	}
+	updated
+}
+
 fn sanitize_game_log(input: &str) -> String {
 	static SECRET: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
 	let pattern = SECRET.get_or_init(|| {
@@ -1318,6 +1378,33 @@ fn apply_default_java_path(
 
 #[cfg(test)]
 mod tests {
+	#[test]
+	fn fullscreen_option_keeps_other_game_settings_and_line_endings() {
+		let source = "music:0.5\r\nfullscreen:false\r\nfov:0.7\r\n";
+		assert_eq!(
+			super::fullscreen_options_text(source, true),
+			"music:0.5\r\nfullscreen:true\r\nfov:0.7\r\n"
+		);
+		assert_eq!(
+			super::fullscreen_options_text("music:0.5", false),
+			"music:0.5\nfullscreen:false\n"
+		);
+	}
+	#[tokio::test]
+	async fn fullscreen_option_updates_file_without_changing_other_options() {
+		let directory = tempfile::tempdir().unwrap();
+		let path = directory.path().join("options.txt");
+		tokio::fs::write(&path, "gamma:1.0\nfullscreen:false\n")
+			.await
+			.unwrap();
+		super::apply_fullscreen_option(path.clone(), true)
+			.await
+			.unwrap();
+		assert_eq!(
+			tokio::fs::read_to_string(path).await.unwrap(),
+			"gamma:1.0\nfullscreen:true\n"
+		);
+	}
 	#[test]
 	fn custom_window_size_replaces_existing_resolution_without_duplicate_flags() {
 		let mut args = vec![

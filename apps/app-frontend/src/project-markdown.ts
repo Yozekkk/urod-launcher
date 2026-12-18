@@ -15,7 +15,9 @@ export function renderProjectMarkdown(
 	body: string,
 	purify: Pick<typeof DOMPurify, 'sanitize'> = DOMPurify,
 ): string {
-	return purify.sanitize(markdown.render(body.slice(0, 500_000)), {
+	// Authors' HTML comments are notes for editors, not prose to display.
+	const prose = body.slice(0, 500_000).replace(/<!--[\s\S]*?(?:-->|$)/g, '')
+	return purify.sanitize(markdown.render(prose), {
 		ALLOWED_TAGS: [
 			'p',
 			'h1',

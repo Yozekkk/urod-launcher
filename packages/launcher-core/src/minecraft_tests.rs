@@ -91,6 +91,7 @@ async fn prepared(corrupt: bool) -> (tempfile::TempDir, std::sync::Arc<Engine>, 
 			memory_mb: 1024,
 			window_width: Some(854),
 			window_height: Some(480),
+			fullscreen: None,
 			java_path: Some(java.to_string_lossy().into_owned()),
 		})
 		.await

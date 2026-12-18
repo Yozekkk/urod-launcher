@@ -49,6 +49,7 @@ async fn five_loader_install_and_launch_matrix() {
 					memory_mb: 4096,
 					window_width: None,
 					window_height: None,
+					fullscreen: None,
 					java_path: std::env::var("UROD_MATRIX_JAVA").ok(),
 				})
 				.await?;

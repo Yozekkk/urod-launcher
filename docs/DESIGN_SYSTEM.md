@@ -20,4 +20,10 @@ The 1280×720 reference shell uses a 115 px header and left rail. The applicatio
 
 The original SVG and PNG exports are in `apps/app-frontend/public/figma`. Use them at their intrinsic aspect ratios. The Figma library screenshot in `docs/figma-reference` is comparison evidence only, never an application background.
 
-The settings frames are 837×470 with a 27 px radius, `#202020` surface, a header divider at y=92, and a vertical divider at x=251 from y=128 to y=433. Global settings content starts at (284, 123). Pack settings use a 29×29 mark at (32, 31), a title at (185, 35), and the same content x coordinate. The source `3:47` switch group is the original 80×27 SVG, including its edit icon. The application deliberately disables this group until real cross-pack synchronization exists.
+The settings frames are 837×470 with a 27 px radius, `#202020` surface, a header divider at y=92, and a vertical divider at x=251 from y=128 to y=433. Global settings content starts at (284, 123). Pack settings use a 29×29 mark at (32, 31), a title at (185, 35), and the same content x coordinate. The source `3:47` switch group is the original 80×27 SVG, including its edit icon. The application does not show this group until real cross-pack synchronization exists.
+
+## Redesign tokens (December 2026)
+
+`figma.css` holds the Figma colours and the derived tones: `--tone-sunken`, `--tone-raised`, `--tone-hover`, `--tone-label`, `--tone-danger`, `--tone-accent-hover`. Use them instead of hex values, otherwise the light theme and custom accents miss the surface; text on the accent stays `#fff`.
+
+`shell.css` holds motion (`--motion-fast` 125 ms, `--motion-base` 200 ms, `--motion-slow` 250 ms, `--ease-out-expo`), the grid (`--rail`, `--header`, `--news`) and the overrides for personal settings. Sizes follow `--ui-text`, `--ui-round` and `--ui-line`, whose defaults of 1 give the Figma values.

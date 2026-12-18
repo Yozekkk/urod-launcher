@@ -9,6 +9,12 @@ const posts = ref<Post[]>([]),
 	expanded = ref<Record<number, boolean>>({})
 let timer: ReturnType<typeof setTimeout> | undefined,
 	stopped = false
+const dates = new Intl.DateTimeFormat('ru', {
+	day: 'numeric',
+	month: 'short',
+	hour: '2-digit',
+	minute: '2-digit',
+})
 async function refresh(force = false) {
 	if (loading.value || stopped) return
 	clearTimeout(timer)
@@ -43,51 +49,63 @@ onUnmounted(() => {
 			<h2>НОВОСТИ</h2>
 			<button
 				class="news-refresh"
+				:class="{ loading }"
 				aria-label="Обновить новости"
 				title="Обновить новости"
 				:disabled="loading"
 				@click="refresh(true)"
 			>
-				<AppIcon name="refresh" :size="18" />
+				<AppIcon name="refresh" :size="16" />
 			</button>
 		</header>
-		<p v-if="error" role="status">{{ error }}</p>
-		<p v-if="!posts.length && !error">Загрузка новостей…</p>
-		<article v-for="post in posts" :key="post.id">
-			<img
-				v-for="src in post.images"
-				:key="src"
-				:src="src"
-				alt="Изображение публикации"
-				loading="lazy"
-			/>
-			<p :class="{ compact: !expanded[post.id] }">{{ post.text }}</p>
-			<button
-				v-if="post.text.length > 240"
-				class="news-expand"
-				:aria-expanded="!!expanded[post.id]"
-				@click="expanded[post.id] = !expanded[post.id]"
-			>
-				{{ expanded[post.id] ? 'Свернуть' : 'Читать полностью' }}
-			</button>
-			<time :datetime="post.date">{{ new Date(post.date).toLocaleString() }}</time>
-			<a :href="`https://t.me/YrodNews/${post.id}`" @click.prevent="open(post.id)"
-				>Посмотреть в Telegram ↗</a
-			>
-		</article>
+		<p v-if="error" class="news-error" role="status">{{ error }}</p>
+		<div v-if="!posts.length && !error" class="news-skeleton" role="status">
+			<span class="sr-only">Загрузка новостей…</span><i /><b /><b />
+		</div>
+		<TransitionGroup name="fade">
+			<article v-for="post in posts" :key="post.id">
+				<img
+					v-for="src in post.images"
+					:key="src"
+					:src="src"
+					alt="Изображение публикации"
+					loading="lazy"
+				/>
+				<p :class="{ compact: !expanded[post.id] }">{{ post.text }}</p>
+				<button
+					v-if="post.text.length > 240"
+					class="news-expand"
+					:aria-expanded="!!expanded[post.id]"
+					@click="expanded[post.id] = !expanded[post.id]"
+				>
+					{{ expanded[post.id] ? 'Свернуть' : 'Читать полностью' }}
+				</button>
+				<footer>
+					<time :datetime="post.date">{{ dates.format(new Date(post.date)) }}</time>
+					<a :href="`https://t.me/YrodNews/${post.id}`" @click.prevent="open(post.id)"
+						>Telegram ↗</a
+					>
+				</footer>
+			</article>
+		</TransitionGroup>
 	</div>
 </template>
 <style scoped>
 .telegram-news {
 	height: 100%;
-	overflow-y: auto;
-	overflow-x: hidden;
+	overflow: hidden auto;
 }
 .telegram-news header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 8px;
+	margin-bottom: 8px;
+}
+.telegram-news h2 {
+	margin: 0;
+	font-size: calc(20px * var(--ui-text, 1));
+	font-weight: 400;
+	line-height: 25px;
 }
 .news-refresh {
 	display: grid;
@@ -95,61 +113,99 @@ onUnmounted(() => {
 	width: 28px;
 	height: 28px;
 	border: 0;
-	border-radius: 8px;
+	border-radius: calc(8px * var(--ui-round, 1));
 	background: transparent;
-	color: #848488;
+	color: var(--figma-muted);
 	cursor: pointer;
+	transition:
+		color var(--motion-base),
+		background-color var(--motion-base);
 }
-.news-refresh:hover,
-.news-expand:hover {
-	color: #e7e7e7;
+.news-refresh:hover {
+	background: var(--figma-control);
+	color: var(--figma-text-soft);
 }
 .news-refresh:disabled {
-	opacity: 0.5;
-	cursor: wait;
+	cursor: default;
 }
-.news-expand {
-	border: 0;
-	padding: 0;
-	background: transparent;
-	color: #848488;
-	cursor: pointer;
-	font: inherit;
-	font-size: 12px;
+.news-refresh.loading svg {
+	animation: spin 0.9s linear infinite;
 }
-.telegram-news .compact {
-	display: -webkit-box;
-	-webkit-line-clamp: 5;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
+.news-error {
+	margin: 0 0 12px;
+	color: var(--figma-muted);
+	font-size: calc(12px * var(--ui-text, 1));
 }
-.telegram-news article {
-	margin: 18px 0 24px;
+article {
+	margin-bottom: 26px;
 	overflow-wrap: anywhere;
 }
-.telegram-news a {
+article img {
+	display: block;
+	width: 100%;
+	margin-bottom: 14px;
+	border: calc(1px * var(--ui-line, 1)) solid var(--figma-border);
+	border-radius: calc(20px * var(--ui-round, 1));
+}
+article p {
+	margin: 0;
+	color: var(--figma-text-soft);
+	font-size: calc(14px * var(--ui-text, 1));
+	font-weight: 400;
+	line-height: 1.25;
+	white-space: pre-wrap;
+}
+article p.compact {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 6;
+}
+.news-expand,
+footer {
+	margin-top: 8px;
+	color: var(--figma-muted);
+	font-size: calc(11px * var(--ui-text, 1));
+}
+.news-expand {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	font-family: inherit;
+	cursor: pointer;
+}
+.news-expand:hover,
+footer a:hover {
+	color: var(--figma-text);
+}
+footer {
+	display: flex;
+	justify-content: space-between;
+	gap: 10px;
+}
+footer a {
 	color: inherit;
 	text-decoration: none;
+	white-space: nowrap;
+}
+.news-skeleton {
+	animation: skeleton-pulse 2.7s ease-in-out infinite;
+}
+.news-skeleton i,
+.news-skeleton b {
 	display: block;
+	border-radius: calc(20px * var(--ui-round, 1));
+	background: var(--figma-control);
 }
-.telegram-news a::before {
-	content: none;
+.news-skeleton i {
+	height: 98px;
+	margin-bottom: 14px;
 }
-.telegram-news img {
-	width: 100%;
-	border-radius: 18px;
+.news-skeleton b {
+	height: 10px;
 	margin-bottom: 8px;
 }
-.telegram-news p {
-	white-space: pre-wrap;
-	font-size: 13px;
-	line-height: 1.5;
-}
-.telegram-news time,
-.telegram-news article > a {
-	display: block;
-	color: #999;
-	font-size: 11px;
-	margin-top: 8px;
+.news-skeleton b:last-child {
+	width: 60%;
 }
 </style>

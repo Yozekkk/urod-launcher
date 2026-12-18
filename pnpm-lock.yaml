@@ -39,9 +39,9 @@ importers:
       markdown-it:
         specifier: ^15.0.3
         version: 15.0.3
-      skinview3d:
-        specifier: 3.4.2
-        version: 3.4.2
+      three:
+        specifier: 0.156.1
+        version: 0.156.1
       vue:
         specifier: ^3.5.30
         version: 3.5.43(typescript@5.9.3)
@@ -52,6 +52,9 @@ importers:
       '@types/markdown-it':
         specifier: ^14.2.0
         version: 14.2.0
+      '@types/three':
+        specifier: 0.156.0
+        version: 0.156.0
       '@vitejs/plugin-vue':
         specifier: ^6.0.3
         version: 6.0.9(vite@8.4.2)(vue@3.5.43(typescript@5.9.3))
@@ -1105,12 +1108,6 @@ packages:
   shebang-regex@3.0.0:
     resolution: {integrity: sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==}
     engines: {node: '>=8'}
-
-  skinview-utils@0.7.1:
-    resolution: {integrity: sha512-4eLrMqR526ehlZbsd8SuZ/CHpS9GiH0xUMoV+PYlJVi95ZFz5HJu7Spt5XYa72DRS7wgt5qquvHZf0XZJgmu9Q==}
-
-  skinview3d@3.4.2:
-    resolution: {integrity: sha512-nwxTmT+OWCckDu5CsbjFnyOqthNjl9Fahjqzyy55qcl6jXHIjMrmvDj0b1VZFvT39UKYuO1gnzAQicQ1TH4hvg==}
 
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
@@ -2253,14 +2250,6 @@ snapshots:
       shebang-regex: 3.0.0
 
   shebang-regex@3.0.0: {}
-
-  skinview-utils@0.7.1: {}
-
-  skinview3d@3.4.2:
-    dependencies:
-      '@types/three': 0.156.0
-      skinview-utils: 0.7.1
-      three: 0.156.1
 
   source-map-js@1.2.2: {}
 

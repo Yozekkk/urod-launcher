@@ -1,6 +1,6 @@
 {
 	"name": "@urod/app",
-	"version": "2.2.5",
+	"version": "2.9.9",
 	"private": true,
 	"scripts": {
 		"dev": "tauri dev",

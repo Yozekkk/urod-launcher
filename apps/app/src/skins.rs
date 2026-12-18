@@ -1,8 +1,11 @@
 //! Public Ely.by/Mojang skin previews; no credentials or arbitrary frontend URL fetches.
-use crate::storage::{Account, Result, Store};
+use crate::{
+	skin_texture,
+	storage::{Account, Result, Store},
+};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use futures_util::StreamExt;
-use image::{DynamicImage, ImageFormat, imageops};
+use image::{DynamicImage, ImageFormat, RgbaImage, imageops};
 use serde::Serialize;
 use std::{io::Cursor, time::Duration};
 
@@ -15,6 +18,7 @@ pub struct Skin {
 }
 pub struct SkinService {
 	client: reqwest::Client,
+	pub(crate) profiles: crate::skin_profile::ProfileCache,
 }
 impl SkinService {
 	pub fn new() -> Result<Self> {
@@ -26,7 +30,10 @@ impl SkinService {
 			.user_agent(concat!("UrodLauncher/", env!("CARGO_PKG_VERSION")))
 			.build()
 			.map_err(|_| "Не удалось создать соединение".to_string())?;
-		Ok(Self { client })
+		Ok(Self {
+			client,
+			profiles: Default::default(),
+		})
 	}
 	pub async fn load(&self, account: &Account, store: &Store, force: bool) -> Result<Skin> {
 		let cache = store
@@ -127,9 +134,17 @@ impl SkinService {
 		self.client.get(url.clone())
 	}
 	async fn download(&self, url: &str) -> Result<Option<Vec<u8>>> {
+		self.download_from(url, allowed_skin_url).await
+	}
+	/// Downloads a bounded texture; every redirect target must satisfy `allowed`.
+	pub(crate) async fn download_from(
+		&self,
+		url: &str,
+		allowed: fn(&url::Url) -> bool,
+	) -> Result<Option<Vec<u8>>> {
 		let mut url = url::Url::parse(url).map_err(|_| "Некорректный адрес скина".to_string())?;
 		for _ in 0..4 {
-			if !allowed_skin_url(&url) {
+			if !allowed(&url) {
 				return Err("Недопустимый адрес скина".into());
 			}
 			let response = self
@@ -175,8 +190,8 @@ impl SkinService {
 	}
 }
 #[cfg(test)]
-tokio::task_local! { static TEST_SKIN_HTTP: (reqwest::Client,String); }
-fn allowed_skin_url(url: &url::Url) -> bool {
+tokio::task_local! { pub(crate) static TEST_SKIN_HTTP: (reqwest::Client,String); }
+pub(crate) fn allowed_skin_url(url: &url::Url) -> bool {
 	url.scheme() == "https"
 		&& url.port_or_known_default() == Some(443)
 		&& url.username().is_empty()
@@ -192,35 +207,50 @@ fn allowed_skin_url(url: &url::Url) -> bool {
 fn fallback(status: &str) -> Result<Skin> {
 	render(include_bytes!("../assets/steve.png"), "fallback", status)
 }
-pub(crate) fn render(bytes: &[u8], provider: &str, status: &str) -> Result<Skin> {
+/// Decodes an untrusted PNG without exceeding the given dimensions.
+pub(crate) fn decode_bounded(bytes: &[u8], max_width: u32, max_height: u32) -> Result<RgbaImage> {
 	if bytes.len() > 1_048_576 {
 		return Err("Скин слишком большой".into());
 	}
 	let mut reader = image::ImageReader::with_format(Cursor::new(bytes), ImageFormat::Png);
 	let mut limits = image::Limits::default();
-	limits.max_image_width = Some(64);
-	limits.max_image_height = Some(64);
+	limits.max_image_width = Some(max_width);
+	limits.max_image_height = Some(max_height);
 	limits.max_alloc = Some(1_048_576);
 	reader.limits(limits);
-	let texture = reader
+	Ok(reader
 		.decode()
-		.map_err(|_| "Некорректный скин".to_string())?;
+		.map_err(|_| "Некорректный скин".to_string())?
+		.into_rgba8())
+}
+pub(crate) fn decode_skin(bytes: &[u8]) -> Result<RgbaImage> {
+	let texture = decode_bounded(bytes, 64, 64)?;
 	if texture.width() != 64 || ![32, 64].contains(&texture.height()) {
 		return Err("Некорректный размер скина".into());
 	}
-	let mut head = texture.crop_imm(8, 8, 8, 8).to_rgba8();
-	imageops::overlay(&mut head, &texture.crop_imm(40, 8, 8, 8).to_rgba8(), 0, 0);
+	Ok(texture)
+}
+/// Builds the frontend preview from the normalized texture; stored files are never rewritten.
+pub(crate) fn render(bytes: &[u8], provider: &str, status: &str) -> Result<Skin> {
+	let texture = skin_texture::normalized(&decode_skin(bytes)?);
+	let mut head = imageops::crop_imm(&texture, 8, 8, 8, 8).to_image();
+	imageops::overlay(
+		&mut head,
+		&imageops::crop_imm(&texture, 40, 8, 8, 8).to_image(),
+		0,
+		0,
+	);
 	let head = imageops::resize(&head, 128, 128, imageops::FilterType::Nearest);
 	Ok(Skin {
 		provider: provider.into(),
-		head: Some(data_url(&DynamicImage::ImageRgba8(head))?),
-		texture: Some(data_url(&texture)?),
+		head: Some(data_url(head)?),
+		texture: Some(data_url(texture)?),
 		status: status.into(),
 	})
 }
-fn data_url(image: &DynamicImage) -> Result<String> {
+pub(crate) fn data_url(image: RgbaImage) -> Result<String> {
 	let mut bytes = Cursor::new(Vec::new());
-	image
+	DynamicImage::ImageRgba8(image)
 		.write_to(&mut bytes, ImageFormat::Png)
 		.map_err(|_| "Не удалось отобразить скин".to_string())?;
 	Ok(format!(
@@ -281,6 +311,25 @@ mod tests {
 		assert!(render(bytes.get_ref(), "ely_by", "ready").is_err());
 	}
 	#[test]
+	fn legacy_skin_preview_is_normalized_to_64x64() {
+		let mut bytes = Cursor::new(Vec::new());
+		DynamicImage::ImageRgba8(RgbaImage::from_pixel(64, 32, image::Rgba([0, 0, 0, 255])))
+			.write_to(&mut bytes, ImageFormat::Png)
+			.expect("legacy fixture");
+		let skin = render(bytes.get_ref(), "local", "ready").expect("legacy preview");
+		let png = BASE64_STANDARD
+			.decode(
+				skin.texture
+					.expect("texture")
+					.strip_prefix("data:image/png;base64,")
+					.expect("data URL"),
+			)
+			.expect("base64");
+		let texture = decode_skin(&png).expect("normalized PNG");
+		assert_eq!(texture.dimensions(), (64, 64));
+		assert_eq!(texture.get_pixel(40, 8).0[3], 0);
+	}
+	#[test]
 	fn face_crop_composites_hat_without_jumping_layout() {
 		let mut texture = image::RgbaImage::new(64, 64);
 		for y in 8..16 {
@@ -311,6 +360,8 @@ mod tests {
 		assert!(pixel[0] > 100 && pixel[1] > 100);
 		assert!(pixel[3] >= 254);
 	}
+
+	const SLOW_RESPONSE: Duration = Duration::from_secs(2);
 
 	struct Fixture {
 		base: String,
@@ -345,7 +396,7 @@ mod tests {
 						1 => tiny_http::Response::from_data(Vec::new()).with_status_code(404),
 						2 => tiny_http::Response::from_data(Vec::new()).with_status_code(503),
 						3 => {
-							std::thread::sleep(Duration::from_millis(100));
+							std::thread::sleep(SLOW_RESPONSE);
 							tiny_http::Response::from_data(
 								include_bytes!("../assets/steve.png").to_vec(),
 							)
@@ -482,41 +533,51 @@ mod tests {
 	async fn skin_timeout_hostile_redirect_and_oversized_body_fail_safely() {
 		let fixture = Fixture::new();
 		let service = SkinService::new().expect("client");
-		let client = reqwest::Client::builder()
-			.redirect(reqwest::redirect::Policy::none())
-			.timeout(Duration::from_millis(30))
-			.build()
-			.expect("mock client");
+		let client = |timeout| {
+			reqwest::Client::builder()
+				.redirect(reqwest::redirect::Policy::none())
+				.timeout(timeout)
+				.build()
+				.expect("mock client")
+		};
+		let download = || service.download("https://skinsystem.ely.by/skins/Test.png");
 		TEST_SKIN_HTTP
-			.scope((client, fixture.base.clone()), async {
-				fixture.set(4);
-				assert!(
-					service
-						.download("https://skinsystem.ely.by/skins/Test.png")
-						.await
-						.is_err()
-				);
-				assert_eq!(fixture.count(), 1, "untrusted redirect never requested");
-				fixture.set(5);
-				assert!(
-					service
-						.download("https://skinsystem.ely.by/skins/Test.png")
-						.await
-						.is_err()
-				);
-				fixture.set(3);
-				let start = std::time::Instant::now();
-				assert!(
-					service
-						.download("https://skinsystem.ely.by/skins/Test.png")
-						.await
-						.is_err()
-				);
-				assert!(
-					start.elapsed() < Duration::from_millis(90),
-					"configured request timeout bounds wait"
-				);
-			})
+			.scope(
+				(client(Duration::from_secs(5)), fixture.base.clone()),
+				async {
+					fixture.set(4);
+					assert_eq!(
+						download().await.expect_err("hostile redirect"),
+						"Недопустимый адрес скина"
+					);
+					assert_eq!(fixture.count(), 1, "untrusted redirect never requested");
+					fixture.set(5);
+					// Rejected for its size, not because the request failed.
+					assert_eq!(
+						download().await.expect_err("oversized body"),
+						"Скин слишком большой"
+					);
+					assert_eq!(fixture.count(), 2);
+				},
+			)
+			.await;
+		// The server answers only after `SLOW_RESPONSE`, far beyond the client timeout.
+		fixture.set(3);
+		TEST_SKIN_HTTP
+			.scope(
+				(client(Duration::from_millis(30)), fixture.base.clone()),
+				async {
+					let start = std::time::Instant::now();
+					assert_eq!(
+						download().await.expect_err("timeout"),
+						"Сервис скинов недоступен"
+					);
+					assert!(
+						start.elapsed() < SLOW_RESPONSE,
+						"configured request timeout bounds wait"
+					);
+				},
+			)
 			.await;
 	}
 

@@ -5,6 +5,7 @@ import {
 	nextTick,
 	onMounted,
 	onUnmounted,
+	provide,
 	reactive,
 	ref,
 	watch,
@@ -12,49 +13,62 @@ import {
 import { operationTitle, operationMessage } from './operation-labels'
 import { invoke } from './ipc-diagnostics.ts'
 import { getVersion } from '@tauri-apps/api/app'
+import { isTauri } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart'
 import AppIcon from './components/AppIcon.vue'
 import AsciiBanner from './components/AsciiBanner.vue'
-import AppNavbar from './components/AppNavbar.vue'
+import AppHeader from './components/shell/AppHeader.vue'
+import AppSidebar from './components/shell/AppSidebar.vue'
+import InstanceDialogs from './components/InstanceDialogs.vue'
+import ContextMenu from './components/ui/ContextMenu.vue'
+import PageLoadingBar from './components/ui/PageLoadingBar.vue'
+import ToastStack from './components/ui/ToastStack.vue'
+import TooltipHost from './components/ui/TooltipHost.vue'
 import JavaRuntimeDialog from './components/JavaRuntimeDialog.vue'
 import FigmaGlobalSettings from './components/FigmaGlobalSettings.vue'
-import SettingsSidebar from './components/SettingsSidebar.vue'
 import ElyLoginDialog from './components/ElyLoginDialog.vue'
 import LibraryPage from './components/LibraryPage.vue'
+const AccountsPage = defineAsyncComponent(() => import('./components/AccountsPage.vue'))
 const SkinsPage = defineAsyncComponent(() => import('./components/SkinsPage.vue'))
 import ContentPage from './components/ContentPage.vue'
 import GalleryPage from './components/GalleryPage.vue'
 import AccountStatistics from './components/AccountStatistics.vue'
 import NewsFeed from './components/NewsFeed.vue'
-import CustomizationPanel from './components/CustomizationPanel.vue'
 import { applyCustomization, normalizeCustomization } from './customization'
 import OperationPanel from './components/OperationPanel.vue'
-import { operationPercent, useGameOperations } from './game-operations'
+import { isTerminalPhase, operationPercent, useGameOperations } from './game-operations'
 import { parseLauncherRoute, canonicalLauncherHash, type Page } from './routes'
+import { useSystemReducedMotion } from './skins/motion'
 import { type Account, type Settings, type Skin, type Snapshot } from './models'
-import { gameApi } from './game-api'
+import { gameApi, type Instance } from './game-api'
+import { createInstanceActions, instanceActionsKey } from './instance-actions'
+import { instanceMenu, type InstanceMenuAction } from './instance-menu'
+import { instanceMenuKey, type MenuExtras } from './instance-menu-host'
+import { library } from './library-store'
+import { notify } from './notifications'
 import { configureEditionInstaller } from './edition-installer'
-import { formatUpdateBytes, useLauncherUpdates } from './launcher-updates'
-import { renderProjectMarkdown } from './project-markdown'
+import { useLauncherUpdates } from './launcher-updates'
 import { messages } from './i18n'
 import { parseJavaFailure } from './java-runtime'
 
-const navigation = computed<{ id: Page; label: string; icon: string }[]>(() =>
-	draft.value?.customization.language === 'en'
+const english = computed(() => draft.value?.customization.language === 'en')
+const navigation = computed<{ id: Page; label: string }[]>(() =>
+	english.value
 		? [
-				{ id: 'library', label: 'Library', icon: 'folder' },
-				{ id: 'content', label: 'Catalog', icon: 'game' },
-				{ id: 'gallery', label: 'Gallery', icon: 'game' },
-				{ id: 'accounts', label: 'Accounts', icon: 'accounts' },
-				{ id: 'settings', label: 'Settings', icon: 'settings' },
+				{ id: 'library', label: 'Library' },
+				{ id: 'content', label: 'Catalog' },
+				{ id: 'accounts', label: 'Accounts' },
+				{ id: 'gallery', label: 'Gallery' },
+				{ id: 'settings', label: 'Settings' },
 			]
 		: [
-				{ id: 'library', label: 'Библиотека', icon: 'folder' },
-				{ id: 'content', label: 'Каталог', icon: 'game' },
-				{ id: 'gallery', label: 'Галерея', icon: 'game' },
-				{ id: 'accounts', label: messages.navigation.accounts, icon: 'accounts' },
-				{ id: 'settings', label: messages.navigation.settings, icon: 'settings' },
+				{ id: 'library', label: 'Библиотека' },
+				{ id: 'content', label: 'Каталог' },
+				{ id: 'accounts', label: messages.navigation.accounts },
+				{ id: 'gallery', label: 'Галерея' },
+				{ id: 'settings', label: messages.navigation.settings },
 			],
 )
 const page = ref<Page>('library')
@@ -65,16 +79,57 @@ async function openDebugConsole() {
 		error.value = errorMessage(reason)
 	}
 }
-async function createFromSidebar() {
-	setPage('library')
-	await nextTick()
-	window.document.getElementById('create-instance-button')?.click()
-}
 const operations = useGameOperations()
-const launcherUpdates = useLauncherUpdates()
-const launcherUpdateNotes = computed(() =>
-	renderProjectMarkdown(launcherUpdates.candidate.value?.notes || ''),
+const instanceActions = createInstanceActions({
+	library,
+	operations,
+	settings: () => snapshot.value?.settings,
+	accountName: () => activeAccount.value?.nickname || null,
+	notify: (text) => notify({ text }),
+})
+provide(instanceActionsKey, instanceActions)
+const contextMenu = ref<InstanceType<typeof ContextMenu> | null>(null)
+let menuInstanceId = ''
+let menuExtras: MenuExtras | undefined
+provide(instanceMenuKey, {
+	open(event: MouseEvent, instance: Instance, anchor?: HTMLElement, extras?: MenuExtras) {
+		menuInstanceId = instance.id
+		menuExtras = extras
+		void contextMenu.value?.show(
+			event,
+			instanceMenu(
+				instance,
+				{
+					busy: instanceActions.busy.value || instanceActions.isBusy(instance.id),
+					hasAccount: !!activeAccount.value,
+					opened: page.value === 'library' && routeDetail.value === instance.id,
+				},
+				extras?.items,
+			),
+			instance.name,
+			anchor,
+		)
+	},
+})
+function performMenuAction(action: string) {
+	if (menuExtras?.items.some((item) => item.type !== 'divider' && item.id === action))
+		return menuExtras.perform(action)
+	const instance = library.instances.value.find((item) => item.id === menuInstanceId)
+	if (instance) instanceActions.perform(action as InstanceMenuAction, instance)
+}
+// The library page shows action errors in place; elsewhere they would be invisible.
+watch(instanceActions.error, (value) => {
+	if (value && page.value !== 'library') notify({ type: 'error', text: value })
+})
+watch(
+	() =>
+		operations.jobs.value
+			.filter((job) => isTerminalPhase(job.phase))
+			.map((job) => job.id)
+			.join(','),
+	() => void library.refresh(true),
 )
+const launcherUpdates = useLauncherUpdates()
 const routeDetail = ref<string | null>(null)
 const packLogSearch = ref('')
 type PackLogLevel = 'errors' | 'warnings' | 'information'
@@ -129,6 +184,10 @@ const visiblePackLogLines = computed(() => {
 })
 const snapshot = ref<Snapshot | null>(null)
 const draft = ref<Settings | null>(null)
+const memoryBudget = ref<{ physical_mb: number | null; maximum_mb: number }>({
+	physical_mb: null,
+	maximum_mb: 4096,
+})
 let customizationTimer: ReturnType<typeof setTimeout> | undefined
 watch(
 	() => draft.value?.customization,
@@ -136,6 +195,10 @@ watch(
 		if (!input) return
 		const value = normalizeCustomization(input)
 		applyCustomization(value)
+		if (isTauri())
+			void getCurrentWebview()
+				.setZoom(value.scale)
+				.catch(() => {})
 		if (
 			!snapshot.value ||
 			JSON.stringify(value) ===
@@ -163,7 +226,7 @@ configureEditionInstaller(async ({ editionId }) => {
 	await operations.track(
 		await gameApi.installEdition(editionId, snapshot.value?.settings.release_channel || 'stable'),
 	)
-	notice.value = 'Установка сборки сообщества началась'
+	notify({ text: 'Установка сборки сообщества началась' })
 	return true
 })
 const error = ref('')
@@ -172,15 +235,6 @@ watch(error, (value) => {
 })
 watch(page, (value) => {
 	void invoke('diagnostic_event', { code: 'view_changed', detail: value }).catch(() => {})
-})
-const notice = ref('')
-let noticeTimer: ReturnType<typeof setTimeout> | undefined
-watch(notice, (value) => {
-	clearTimeout(noticeTimer)
-	if (value)
-		noticeTimer = setTimeout(() => {
-			notice.value = ''
-		}, 5000)
 })
 const online = ref(navigator.onLine)
 const elyLoginDialog = ref<InstanceType<typeof ElyLoginDialog> | null>(null)
@@ -202,14 +256,38 @@ const nicknameInput = ref<HTMLInputElement | null>(null)
 const nickname = ref('')
 const nicknameError = ref('')
 const selectedUuid = ref('')
-const accountSection = ref<'skins' | 'statistics' | null>(null)
+const accountSection = computed(() =>
+	page.value === 'accounts' &&
+	(routeDetail.value === 'statistics' ||
+		(routeDetail.value === 'skins' && selectedAccount.value?.kind === 'microsoft'))
+		? routeDetail.value
+		: null,
+)
 const skinAccessLoading = ref(false)
+const systemReducedMotion = useSystemReducedMotion()
+const stillPreviews = computed(
+	() =>
+		systemReducedMotion.value ||
+		!!snapshot.value?.settings.reduced_motion ||
+		snapshot.value?.settings.animations === false,
+)
 const editNickname = ref('')
 const deleting = ref(false)
 const activeAccount = computed(() => snapshot.value?.accounts.find((account) => account.active))
 const selectedAccount = computed(() =>
-	snapshot.value?.accounts.find((account) => account.uuid === selectedUuid.value),
+	snapshot.value?.accounts.find(
+		(account) => account.uuid === (selectedUuid.value || activeAccount.value?.uuid),
+	),
 )
+function completeSettings(settings: Settings | undefined): Settings | undefined {
+	return (
+		settings && {
+			...settings,
+			release_channel: settings.release_channel || 'stable',
+			customization: normalizeCustomization(settings.customization),
+		}
+	)
+}
 function serializeSettings(value: Settings | null | undefined) {
 	return JSON.stringify(value, (_key, item) =>
 		item && typeof item === 'object' && !Array.isArray(item)
@@ -219,8 +297,10 @@ function serializeSettings(value: Settings | null | undefined) {
 			: item,
 	)
 }
+// Older databases lack newer fields: compare with the same defaults that the draft received.
+const savedSettings = computed(() => completeSettings(snapshot.value?.settings))
 const settingsChanged = computed(
-	() => serializeSettings(draft.value) !== serializeSettings(snapshot.value?.settings),
+	() => serializeSettings(draft.value) !== serializeSettings(savedSettings.value),
 )
 const usernameValid = (value: string) => /^[A-Za-z0-9_]{3,16}$/.test(value)
 const accountType = (account: Account) =>
@@ -229,8 +309,8 @@ const accountType = (account: Account) =>
 		: account.kind === 'ely_by'
 			? 'Ely.by'
 			: skins[account.uuid]?.provider === 'ely_by'
-				? 'Offline / Ely.by skin'
-				: 'Offline'
+				? 'Офлайн · скин Ely.by'
+				: 'Офлайн'
 const errorMessage = (reason: unknown) =>
 	typeof reason === 'string'
 		? parseJavaFailure(reason)?.message || reason
@@ -253,9 +333,9 @@ function focusMain() {
 	document.getElementById('main-content')?.focus()
 }
 function setPage(value: Page) {
-	accountSection.value = null
 	location.hash = `/${value}`
 	page.value = value
+	routeDetail.value = null
 	error.value = ''
 }
 function connectivity() {
@@ -295,11 +375,7 @@ function applySnapshot(result: Snapshot) {
 	const pendingSettings = draft.value && settingsChanged.value ? draft.value : null
 	snapshot.value = result
 	if (!pendingSettings || serializeSettings(pendingSettings) === serializeSettings(result.settings))
-		draft.value = {
-			...result.settings,
-			release_channel: result.settings.release_channel || 'stable',
-			customization: normalizeCustomization(result.settings.customization),
-		}
+		draft.value = completeSettings(result.settings) || null
 	for (const uuid of Object.keys(skins))
 		if (!result.accounts.some((account) => account.uuid === uuid)) {
 			delete skins[uuid]
@@ -314,6 +390,10 @@ async function initialize() {
 	try {
 		const result = await invoke<Snapshot>('snapshot')
 		applySnapshot(result)
+		memoryBudget.value = await invoke<{
+			physical_mb: number | null
+			maximum_mb: number
+		}>('system_memory_budget').catch(() => memoryBudget.value)
 		void invoke('diagnostic_event', {
 			code: 'frontend_ready',
 			durationMs: Math.round(performance.now() - started),
@@ -331,7 +411,7 @@ async function mutate(command: string, args?: Record<string, unknown>, success?:
 	error.value = ''
 	try {
 		applySnapshot(await invoke<Snapshot>(command, args))
-		if (success) notice.value = success
+		if (success) notify({ text: success })
 		return true
 	} catch (reason) {
 		error.value = errorMessage(reason)
@@ -357,6 +437,14 @@ async function addOffline() {
 	if (await mutate('add_offline', { nickname: nickname.value }, 'Офлайн аккаунт добавлен'))
 		offlineDialog.value?.close()
 }
+function openAccountSkins(account: Account) {
+	selectedUuid.value = account.uuid
+	void showAccountSkins()
+}
+function openAccountStatistics(account: Account) {
+	selectedUuid.value = account.uuid
+	location.hash = '/accounts/statistics'
+}
 async function showAccountSkins() {
 	if (!selectedAccount.value || skinAccessLoading.value) return
 	const account = selectedAccount.value.uuid
@@ -365,7 +453,7 @@ async function showAccountSkins() {
 		await invoke('skin_access', { account })
 		if (selectedAccount.value?.uuid !== account) return
 		accountDialog.value?.close()
-		accountSection.value = 'skins'
+		location.hash = '/accounts/skins'
 	} catch (reason) {
 		error.value = String(reason)
 	} finally {
@@ -374,7 +462,7 @@ async function showAccountSkins() {
 }
 function showAccountStatistics() {
 	accountDialog.value?.close()
-	accountSection.value = 'statistics'
+	location.hash = '/accounts/statistics'
 }
 function showAccount(account: Account) {
 	selectedUuid.value = account.uuid
@@ -411,12 +499,11 @@ async function microsoftLogin() {
 	authProvider.value = 'microsoft'
 	authStage.value = 'browser'
 	error.value = ''
-	notice.value = ''
 	try {
 		const result = await invoke<Snapshot | null>('microsoft_login')
 		if (result) {
 			applySnapshot(result)
-			notice.value = 'Microsoft аккаунт добавлен'
+			notify({ text: 'Microsoft аккаунт добавлен' })
 		}
 	} catch (reason) {
 		error.value = errorMessage(reason)
@@ -438,36 +525,6 @@ async function toggleAutostart() {
 		autostart.value = await isEnabled()
 	} catch (reason) {
 		error.value = errorMessage(reason)
-	}
-}
-async function pickDefaultJava() {
-	try {
-		const runtime = await gameApi.pickJava()
-		if (runtime && draft.value) {
-			draft.value.java_path = runtime.path
-			notice.value = `Java ${runtime.major} · ${runtime.architecture} проверена`
-		}
-	} catch (reason) {
-		error.value = errorMessage(reason)
-	}
-}
-function updateDefaultJavaPath(major: number, path: string) {
-	if (!draft.value) return
-	draft.value.java_paths = { ...draft.value.java_paths, [major]: path }
-}
-function updateWindowSize(dimension: 'width' | 'height', value: string) {
-	if (!draft.value) return
-	if (!value) {
-		draft.value.window_width = null
-		draft.value.window_height = null
-		return
-	}
-	if (dimension === 'width') {
-		draft.value.window_width = Number(value)
-		draft.value.window_height ??= 480
-	} else {
-		draft.value.window_height = Number(value)
-		draft.value.window_width ??= 854
 	}
 }
 async function saveSettings() {
@@ -545,6 +602,7 @@ onMounted(() => {
 		})
 		.catch(() => {})
 	void initialize()
+	void library.start()
 	void fetch('/LICENSE.txt')
 		.then((response) => response.text())
 		.then((text) => {
@@ -577,9 +635,9 @@ onMounted(() => {
 })
 onUnmounted(() => {
 	document.removeEventListener('click', recordButtonClick, true)
-	clearTimeout(noticeTimer)
 	clearTimeout(customizationTimer)
 	clearInterval(packLogTimer)
+	library.stop()
 	mounted = false
 	for (const cleanup of eventCleanup) cleanup()
 	window.removeEventListener('hashchange', updateRoute)
@@ -600,34 +658,32 @@ onUnmounted(() => {
 		}"
 	>
 		<a href="#main-content" class="skip-link" @click.prevent="focusMain">Перейти к содержимому</a>
-		<AppNavbar
-			:page="page"
-			:navigation="navigation"
+		<AppHeader
 			:accounts="snapshot?.accounts || []"
 			:active-account="activeAccount"
 			:skins="skins"
-			:version="version"
-			@navigate="setPage"
-			@create="createFromSidebar"
-			@account="showAccount"
+			:location="`${page}/${routeDetail || ''}`"
+			@home="setPage('library')"
+			@accounts="setPage('accounts')"
 			@activate="
 				(account) => mutate('set_active', { uuid: account.uuid }, 'Активный аккаунт изменён')
 			"
 			@about="aboutDialog?.showModal()"
+		/>
+		<AppSidebar
+			:page="page"
+			:detail="routeDetail"
+			:navigation="navigation"
+			:create-label="english ? 'New instance' : 'Новая сборка'"
+			@navigate="setPage"
+			@console="openDebugConsole"
 		/>
 		<JavaRuntimeDialog
 			:operations="operations"
 			:channel="snapshot?.settings.release_channel || 'stable'"
 		/>
 		<main id="main-content" tabindex="-1" class="main-area">
-			<header class="topbar">
-				<span class="breadcrumb"
-					>UrodLauncher <span>/</span>
-					{{ navigation.find((item) => item.id === page)?.label }}</span
-				><span class="connection" :class="{ disconnected: !online }"
-					><AppIcon name="wifi" :size="15" />{{ online ? 'В сети' : 'Нет подключения' }}</span
-				>
-			</header>
+			<PageLoadingBar />
 			<div v-if="!online" class="banner network" role="status">
 				Нет подключения к интернету. Офлайн аккаунты и настройки доступны; скины загрузятся после
 				подключения.
@@ -669,12 +725,6 @@ onUnmounted(() => {
 					<AppIcon name="close" :size="16" />
 				</button>
 			</div>
-			<div v-if="notice" class="toast" role="status">
-				<AppIcon name="check" :size="17" />{{ notice
-				}}<button class="icon-button" aria-label="Закрыть уведомление" @click="notice = ''">
-					<AppIcon name="close" :size="15" />
-				</button>
-			</div>
 			<div v-if="loading" class="loading-screen" role="status">
 				<img src="/figma/2927a.svg" width="72" height="72" alt="" /><span class="spinner" />
 				<h1>Готовим UrodLauncher…</h1>
@@ -708,7 +758,6 @@ onUnmounted(() => {
 					:account-name="activeAccount?.nickname || null"
 					:operations="operations"
 					@open-log="packLogOpen = true"
-					@open-global-settings="setPage('settings')"
 				/>
 				<ContentPage
 					v-else-if="page === 'content'"
@@ -717,506 +766,64 @@ onUnmounted(() => {
 					:release-channel="snapshot.settings.release_channel || 'stable'"
 				/>
 				<GalleryPage v-else-if="page === 'gallery'" />
-				<section
-					v-else-if="page === 'accounts' && accountSection && selectedAccount"
-					class="page accounts-page"
-				>
-					<button class="button secondary" @click="accountSection = null">← Аккаунты</button>
-					<SkinsPage
-						v-if="accountSection === 'skins'"
-						:key="selectedAccount.uuid"
-						:accounts="[selectedAccount]"
-						:active-account="selectedAccount"
-						:reduced-motion="!!snapshot?.settings.reduced_motion"
-						@applied="(account) => loadSkin(account, true)"
-					/>
-					<AccountStatistics
-						v-else
-						:key="selectedAccount.uuid"
-						:account="selectedAccount.uuid"
-						:nickname="selectedAccount.nickname"
-					/>
-				</section>
-				<section v-else-if="page === 'accounts'" class="page accounts-page">
-					<div class="page-heading">
-						<div>
-							<p class="eyebrow">ТВОЯ ИГРОВАЯ ИДЕНТИЧНОСТЬ</p>
-							<h1>
-								Аккаунты<span class="heading-count">{{ snapshot.accounts.length }}</span>
-							</h1>
-							<p class="page-intro">Один лаунчер. Все твои Minecraft-профили.</p>
-						</div>
-						<button
-							class="button secondary"
-							:disabled="busy || authenticating"
-							@click="showOffline"
-						>
-							<AppIcon name="plus" />Офлайн аккаунт
-						</button>
-					</div>
-					<div class="auth-panel">
-						<div class="microsoft-mark" aria-hidden="true"><i /><i /><i /><i /></div>
-						<div>
-							<h2>Твой Minecraft, официально</h2>
-							<p>Войди через Microsoft, чтобы добавить лицензионный аккаунт.</p>
-						</div>
-						<button
-							class="button primary"
-							:disabled="authenticating || busy || !online"
-							@click="microsoftLogin"
-						>
-							Войти через Microsoft<AppIcon name="arrow" :size="18" />
-						</button>
-					</div>
-					<div class="auth-panel ely-provider-panel">
-						<div class="ely-provider-icon"><AppIcon name="shield" :size="22" /></div>
-						<div>
-							<h2>Аккаунт Ely.by</h2>
-							<p>Игровой профиль и скины официальной системы Ely.by.</p>
-						</div>
-						<button
-							class="button secondary"
-							:disabled="authenticating || busy || !online"
-							@click="showElyLogin"
-						>
-							Войти в Ely.by<AppIcon name="arrow" :size="17" />
-						</button>
-					</div>
-					<div
-						v-if="authenticating && authProvider === 'microsoft'"
-						class="auth-progress"
-						role="status"
-					>
-						<span class="spinner" />
-						<div>
-							<strong>{{
-								authStage === 'minecraft'
-									? 'Проверяем профиль Minecraft…'
-									: 'Ожидаем вход через Microsoft…'
-							}}</strong>
-							<p>
-								{{
-									authStage === 'minecraft'
-										? 'Вход завершён. Проверяем игровой профиль и сохраняем аккаунт…'
-										: 'Заверши авторизацию в открывшемся браузере. Пароль остаётся у Microsoft.'
-								}}
-							</p>
-						</div>
-						<button
-							class="button subtle"
-							:disabled="authStage === 'minecraft'"
-							@click="cancelLogin"
-						>
-							Отменить
-						</button>
-					</div>
-					<div v-if="snapshot.accounts.length === 0" class="empty-state account-empty">
-						<div class="empty-portrait">
-							<span class="pixel-avatar large" /><span class="floating-plus">+</span>
-						</div>
-						<h2>Здесь начинается твоя история</h2>
-						<p>
-							Добавь аккаунт Microsoft или создай локальный<br />профиль — для него нужен только
-							никнейм.
-						</p>
-						<button
-							class="button secondary"
-							:disabled="busy || authenticating"
-							@click="showOffline"
-						>
-							<AppIcon name="plus" />Добавить офлайн аккаунт</button
-						><small>Скины офлайн профилей — из Ely.by, без пароля.</small>
-					</div>
-					<div v-else class="account-grid">
-						<button
-							v-for="account in snapshot.accounts"
-							:key="account.uuid"
-							class="account-card"
-							:class="{ selected: account.active }"
-							@click="showAccount(account)"
-						>
-							<span class="account-card-top"
-								><span class="account-kind">{{ accountType(account) }}</span
-								><span v-if="account.active" class="active-badge"><span />Активный</span></span
-							><span class="account-portrait"
-								><img
-									v-if="skins[account.uuid]?.head"
-									:src="skins[account.uuid]?.head || ''"
-									width="72"
-									height="72"
-									:alt="`Аватар ${account.nickname}`" /><span
-									v-else
-									class="pixel-avatar large" /><span
-									v-if="skinLoading[account.uuid]"
-									class="avatar-loader spinner" /></span
-							><strong>{{ account.nickname }}</strong
-							><span class="account-uuid">{{ account.uuid }}</span
-							><span class="account-card-bottom"
-								><span>{{
-									skinLoading[account.uuid]
-										? 'Загружаем скин…'
-										: skins[account.uuid]?.status === 'network_error'
-											? 'Скин недоступен · резервный аватар'
-											: skins[account.uuid]?.provider === 'ely_by'
-												? 'Скин Ely.by'
-												: account.kind !== 'offline'
-													? 'Профиль Minecraft'
-													: 'Локальный профиль'
-								}}</span
-								><AppIcon name="arrow" :size="16"
-							/></span>
-						</button>
-					</div>
-					<div class="privacy-note">
-						<AppIcon name="shield" :size="18" />
-						<p>
-							Аккаунты хранятся на этом устройстве. Офлайн профиль не подтверждает владение
-							Minecraft.
-						</p>
-					</div>
-				</section>
-				<section v-else-if="draft" class="page settings-page figma-settings-page">
+				<SkinsPage
+					v-else-if="accountSection === 'skins' && selectedAccount"
+					:key="selectedAccount.uuid"
+					:account="selectedAccount"
+					:reduced-motion="stillPreviews"
+					@applied="(account) => loadSkin(account, true)"
+				/>
+				<AccountStatistics
+					v-else-if="accountSection === 'statistics' && selectedAccount"
+					:key="selectedAccount.uuid"
+					:account="selectedAccount.uuid"
+					:nickname="selectedAccount.nickname"
+				/>
+				<AccountsPage
+					v-else-if="page === 'accounts'"
+					:accounts="snapshot.accounts"
+					:skins="skins"
+					:skin-loading="skinLoading"
+					:account-type="accountType"
+					:busy="busy"
+					:online="online"
+					:authenticating="authenticating"
+					:auth-stage="authenticating && authProvider === 'microsoft' ? authStage : null"
+					@open="showAccount"
+					@activate="
+						(account) => mutate('set_active', { uuid: account.uuid }, 'Активный аккаунт изменён')
+					"
+					@skins="openAccountSkins"
+					@statistics="openAccountStatistics"
+					@offline="showOffline"
+					@microsoft="microsoftLogin"
+					@ely="showElyLogin"
+					@cancel="cancelLogin"
+				/>
+				<section v-else-if="draft" class="settings-view">
 					<FigmaGlobalSettings
-						:settings="draft"
+						v-model="draft"
+						:memory-budget="memoryBudget"
 						:data-dir="snapshot.data_dir"
 						:busy="busy"
 						:changed="settingsChanged"
+						:saved-channel="snapshot.settings.release_channel"
+						:version="version"
+						:online="online"
+						:updates="launcherUpdates"
+						:autostart="autostart"
+						:autostart-available="autostartAvailable"
 						@close="setPage('library')"
 						@save="saveSettings"
-						@update-memory="draft.memory_mb = $event"
-						@update-window-size="updateWindowSize"
-						@update-java-path="updateDefaultJavaPath"
-						@update-download-parallelism="draft.download_parallelism = $event"
+						@toggle-autostart="toggleAutostart"
+						@about="aboutDialog?.showModal()"
+						@restart="restart"
 					/>
-					<details class="figma-settings-legacy">
-						<summary>Другие настройки лаунчера</summary>
-						<div class="figma-settings-legacy-grid">
-							<div class="page-heading">
-								<div>
-									<p class="eyebrow">НАСТРОЙ ПОД СЕБЯ</p>
-									<h1>Настройки</h1>
-									<p class="page-intro">Комфорт начинается с деталей.</p>
-								</div>
-								<button
-									class="button primary"
-									:disabled="busy || !settingsChanged"
-									@click="saveSettings"
-								>
-									{{ busy ? 'Сохраняем…' : 'Сохранить изменения'
-									}}<AppIcon name="check" :size="17" />
-								</button>
-							</div>
-							<SettingsSidebar :language="draft?.customization.language || 'ru'" />
-							<div class="settings-content">
-								<div class="settings-section">
-									<h2><AppIcon name="settings" />Лаунчер</h2>
-									<div class="setting-row">
-										<div>
-											<label for="language">Язык интерфейса</label>
-											<p>Язык интерфейса UrodLauncher</p>
-										</div>
-										<select id="language" v-model="draft.locale">
-											<option value="ru">Русский</option>
-											<option disabled>English — скоро</option>
-										</select>
-									</div>
-									<div class="setting-row">
-										<div>
-											<strong>Запуск вместе с системой</strong>
-											<p>
-												{{
-													autostartAvailable
-														? 'Открывать UrodLauncher при входе в систему'
-														: 'Недоступно в текущей среде'
-												}}
-											</p>
-										</div>
-										<button
-											class="switch"
-											:class="{ on: autostart }"
-											role="switch"
-											:aria-checked="autostart"
-											aria-label="Запуск вместе с системой"
-											:disabled="!autostartAvailable"
-											@click="toggleAutostart"
-										>
-											<span />
-										</button>
-									</div>
-								</div>
-								<div class="settings-section launcher-updates-section">
-									<h2><AppIcon name="refresh" />Обновления лаунчера</h2>
-									<div class="setting-row">
-										<div>
-											<strong>Автоматическая проверка</strong>
-											<p>
-												Искать обновления при запуске. Установка начнётся только после
-												подтверждения.
-											</p>
-										</div>
-										<button
-											class="switch"
-											:class="{ on: draft.auto_updates }"
-											role="switch"
-											:aria-checked="draft.auto_updates"
-											aria-label="Автоматическая проверка обновлений"
-											@click="draft.auto_updates = !draft.auto_updates"
-										>
-											<span />
-										</button>
-									</div>
-									<div class="setting-row">
-										<div>
-											<label for="release-channel">Канал версий</label>
-											<p>Stable не получает Beta автоматически. Сохраните выбор перед проверкой.</p>
-										</div>
-										<select id="release-channel" v-model="draft.release_channel">
-											<option value="stable">Stable · стабильный</option>
-											<option value="beta">Beta · предварительный</option>
-										</select>
-									</div>
-									<div class="setting-row launcher-update-check-row">
-										<div>
-											<strong>Текущая версия — {{ version }}</strong>
-											<p>
-												Канал:
-												{{ snapshot.settings.release_channel === 'beta' ? 'Beta' : 'Stable' }}
-											</p>
-										</div>
-										<button
-											class="button secondary"
-											:disabled="
-												!online ||
-												settingsChanged ||
-												['checking', 'downloading', 'installing', 'restarting'].includes(
-													launcherUpdates.phase.value,
-												)
-											"
-											@click="launcherUpdates.check(snapshot.settings.release_channel)"
-										>
-											<AppIcon name="refresh" :size="17" />{{
-												launcherUpdates.phase.value === 'checking'
-													? 'Проверяем…'
-													: 'Проверить обновления'
-											}}
-										</button>
-									</div>
-									<div
-										v-if="settingsChanged || launcherUpdates.phase.value !== 'idle'"
-										class="launcher-update-state"
-										aria-live="polite"
-									>
-										<p v-if="settingsChanged" class="field-help">
-											Сохраните настройки, чтобы применить выбранный канал обновлений.
-										</p>
-										<p v-if="launcherUpdates.phase.value === 'checking'" role="status">
-											<span class="spinner" />Проверка обновлений…
-										</p>
-										<p v-else-if="launcherUpdates.phase.value === 'current'" role="status">
-											<AppIcon name="check" :size="17" /> Установлена последняя доступная версия.
-										</p>
-										<div
-											v-else-if="launcherUpdates.phase.value === 'available'"
-											class="launcher-update-available"
-										>
-											<strong
-												>Доступно обновление {{ launcherUpdates.candidate.value?.version }}</strong
-											>
-											<p>
-												Размер:
-												{{ formatUpdateBytes(launcherUpdates.candidate.value?.size_bytes) }} ·
-												Подпись будет проверена перед установкой.
-											</p>
-											<details v-if="launcherUpdates.candidate.value?.notes">
-												<summary>Что нового</summary>
-												<!-- Release notes pass through the existing tag allowlist and DOMPurify. -->
-												<!-- eslint-disable vue/no-v-html -->
-												<div
-													class="launcher-update-notes project-markdown"
-													v-html="launcherUpdateNotes"
-												/>
-												<!-- eslint-enable vue/no-v-html -->
-											</details>
-											<div class="launcher-update-actions">
-												<button class="button primary" @click="launcherUpdates.install()">
-													Обновить
-												</button>
-												<button class="button subtle" @click="launcherUpdates.later()">
-													Позже
-												</button>
-											</div>
-										</div>
-										<div
-											v-else-if="
-												['downloading', 'installing', 'restarting'].includes(
-													launcherUpdates.phase.value,
-												)
-											"
-											class="launcher-update-progress"
-											role="status"
-										>
-											<strong>{{
-												launcherUpdates.phase.value === 'downloading'
-													? 'Загрузка обновления'
-													: launcherUpdates.phase.value === 'installing'
-														? 'Установка обновления'
-														: 'Перезапуск лаунчера'
-											}}</strong>
-											<progress
-												v-if="launcherUpdates.progress.value?.total_bytes"
-												:max="launcherUpdates.progress.value.total_bytes"
-												:value="launcherUpdates.progress.value.downloaded_bytes"
-											/>
-											<p v-if="launcherUpdates.phase.value === 'downloading'">
-												{{ formatUpdateBytes(launcherUpdates.progress.value?.downloaded_bytes) }} /
-												{{ formatUpdateBytes(launcherUpdates.progress.value?.total_bytes) }}
-												<span v-if="launcherUpdates.progress.value?.bytes_per_second">
-													·
-													{{
-														formatUpdateBytes(launcherUpdates.progress.value.bytes_per_second)
-													}}/с</span
-												>
-											</p>
-											<p v-else>
-												{{ launcherUpdates.progress.value?.message || 'Пожалуйста, подождите…' }}
-											</p>
-										</div>
-										<div
-											v-else-if="launcherUpdates.phase.value === 'error'"
-											class="banner error"
-											role="alert"
-										>
-											{{ launcherUpdates.error.value }}
-										</div>
-									</div>
-								</div>
-								<div class="settings-section">
-									<h2><AppIcon name="moon" />Внешний вид</h2>
-									<div class="setting-row">
-										<div>
-											<label for="theme">Тема</label>
-											<p>Тёмная палитра с тёплым акцентом</p>
-										</div>
-										<select id="theme" v-model="draft.theme">
-											<option value="dark">Тёмная</option>
-											<option value="oled">Глубокий чёрный</option>
-										</select>
-									</div>
-									<div
-										v-for="setting in [
-											{
-												key: 'animations' as const,
-												label: 'Плавные анимации',
-												detail: 'Мягкие переходы между состояниями',
-											},
-											{
-												key: 'blur' as const,
-												label: 'Прозрачность и размытие',
-												detail: 'Лёгкая глубина полупрозрачных поверхностей',
-											},
-											{
-												key: 'reduced_motion' as const,
-												label: 'Уменьшить движение',
-												detail: 'Отключить необязательные анимации',
-											},
-										]"
-										:key="setting.key"
-										class="setting-row"
-									>
-										<div>
-											<strong>{{ setting.label }}</strong>
-											<p>{{ setting.detail }}</p>
-										</div>
-										<button
-											class="switch"
-											:class="{ on: draft[setting.key] }"
-											role="switch"
-											:aria-checked="draft[setting.key]"
-											:aria-label="setting.label"
-											@click="draft[setting.key] = !draft[setting.key]"
-										>
-											<span />
-										</button>
-									</div>
-								</div>
-								<div class="settings-section">
-									<h2><AppIcon name="game" />Minecraft</h2>
-									<div class="future-note">
-										RAM и путь к Java используются при создании своих сборок. Настройки существующих
-										профилей сохраняются отдельно.
-									</div>
-									<div class="setting-row memory-row">
-										<div>
-											<label for="memory">Оперативная память</label>
-											<p>Объём RAM по умолчанию для новых сборок</p>
-										</div>
-										<div class="memory-control">
-											<output for="memory">{{ (draft.memory_mb / 1024).toFixed(1) }} ГБ</output
-											><input
-												id="memory"
-												v-model.number="draft.memory_mb"
-												type="range"
-												min="1024"
-												max="32768"
-												step="512"
-											/>
-										</div>
-									</div>
-									<div class="setting-row stacked">
-										<label for="java">Путь к Java</label
-										><input
-											id="java"
-											v-model="draft.java_path"
-											name="java-path"
-											autocomplete="off"
-											spellcheck="false"
-											placeholder="Автоматически после установки сборки"
-										/>
-										<button class="button secondary" @click="pickDefaultJava">
-											Выбрать Java вручную
-										</button>
-									</div>
-									<div class="setting-row stacked">
-										<label for="game-directory">Папка игры · будущая настройка</label
-										><input
-											id="game-directory"
-											:value="`${snapshot.settings.game_directory}/instances`"
-											readonly
-											name="game-directory"
-											autocomplete="off"
-											spellcheck="false"
-											aria-describedby="game-directory-help"
-										/>
-										<p id="game-directory-help" class="field-help">
-											Сборки хранятся в отдельной папке UrodLauncher. Выбор другой папки появится
-											вместе с безопасным переносом данных.
-										</p>
-									</div>
-								</div>
-								<div class="settings-section compact-section">
-									<h2><AppIcon name="folder" />Данные приложения</h2>
-									<p class="data-directory">{{ snapshot.data_dir }}</p>
-									<div class="settings-bottom">
-										<button class="button subtle" @click="aboutDialog?.showModal()">
-											<AppIcon name="info" :size="17" />О приложении и лицензии</button
-										><button
-											class="button subtle"
-											:disabled="busy || authenticating"
-											@click="restart"
-										>
-											<AppIcon name="refresh" :size="17" />Перезапустить
-										</button>
-									</div>
-								</div>
-								<CustomizationPanel v-if="draft" v-model="draft.customization" />
-							</div>
-						</div>
-					</details>
 				</section>
 			</template>
 		</main>
 		<aside
-			v-if="page === 'library' || page === 'content' || page === 'gallery' || page === 'skins'"
+			v-if="page !== 'settings'"
 			class="figma-news"
 			:class="{
 				'figma-pack-log': page === 'library' && !!routeDetail,
@@ -1281,12 +888,8 @@ onUnmounted(() => {
 			>
 				<AppIcon name="close" />
 			</button>
-			<div class="modal-symbol"><AppIcon name="accounts" :size="28" /></div>
-			<p class="eyebrow">ТОЛЬКО ТВОЙ НИКНЕЙМ</p>
 			<h2 id="offline-title">Офлайн аккаунт</h2>
-			<p class="modal-intro">
-				Создай локальный Minecraft-профиль.<br />Никаких паролей — просто будь собой.
-			</p>
+			<p class="modal-intro">Локальный профиль Minecraft без входа и пароля.</p>
 			<form @submit.prevent="addOffline">
 				<label for="nickname">Никнейм</label
 				><input
@@ -1313,7 +916,7 @@ onUnmounted(() => {
 				<div v-if="error" class="banner error" role="alert">{{ error }}</div>
 				<div class="skin-note">
 					<AppIcon name="shield" :size="20" />
-					<p>Если у этого никнейма есть скин Ely.by,<br />мы покажем его автоматически.</p>
+					<p>Если у этого никнейма есть скин Ely.by, он покажется автоматически.</p>
 				</div>
 				<button class="button primary full-width" type="submit" :disabled="busy">
 					{{ busy ? 'Создаём аккаунт…' : 'Добавить аккаунт' }}<AppIcon name="plus" :size="18" />
@@ -1495,13 +1098,9 @@ onUnmounted(() => {
 			</p>
 		</dialog>
 		<ElyLoginDialog ref="elyLoginDialog" @saved="applySnapshot" @busy="authenticating = $event" />
-		<button
-			class="debug-console-trigger"
-			aria-label="Открыть Debug Console"
-			title="Debug Console"
-			@click="openDebugConsole"
-		>
-			<AppIcon name="wrench" :size="18" />
-		</button>
+		<InstanceDialogs v-if="snapshot" :settings="snapshot.settings" :memory-budget="memoryBudget" />
+		<ContextMenu ref="contextMenu" @select="performMenuAction" />
+		<TooltipHost />
+		<ToastStack />
 	</div>
 </template>

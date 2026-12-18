@@ -12,8 +12,12 @@ export function parseLauncherRoute(hash: string): LauncherRoute {
 		const detail = parts[1]
 		return { page, detail: detail && /^[A-Za-z0-9_-]{1,128}$/.test(detail) ? detail : null }
 	}
-	if (page === 'gallery' || page === 'accounts' || page === 'settings')
-		return { page, detail: null }
+	if (page === 'accounts') {
+		// Sections of one account are routed, so the header's back button leaves them.
+		const section = parts[0] === 'accounts' ? parts[1] : undefined
+		return { page, detail: section === 'skins' || section === 'statistics' ? section : null }
+	}
+	if (page === 'gallery' || page === 'settings') return { page, detail: null }
 	return { page: 'library', detail: null }
 }
 

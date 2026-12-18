@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
+import MenuIcon from './ui/MenuIcon.vue'
+import SelectMenu from './ui/SelectMenu.vue'
+import SettingsSwitch from './settings/SettingsSwitch.vue'
 import {
 	defaults,
 	fields,
@@ -109,24 +112,25 @@ function uploadBackground(event: Event) {
 }
 </script>
 <template>
-	<div class="customization-panel settings-section">
+	<div class="customization-panel">
 		<div class="customization-heading">
 			<div>
 				<h2>Кастомизация</h2>
 				<p>{{ count }} параметров · изменения видны сразу и сохраняются автоматически.</p>
 			</div>
-			<button class="button secondary" @click="model = { ...defaults }">Сбросить всё</button>
+			<button class="settings-button" @click="model = { ...defaults }">Сбросить всё</button>
 		</div>
 		<div class="customization-presets">
 			<button
 				v-for="(_, label) in presets"
 				:key="label"
-				class="button secondary"
+				class="settings-button"
 				@click="preset(label)"
 			>
-				{{ label }}</button
-			><button class="button secondary" @click="exportJson">Экспорт JSON</button
-			><label class="button secondary"
+				{{ label }}
+			</button>
+			<button class="settings-button" @click="exportJson">Экспорт JSON</button>
+			<label class="settings-button"
 				>Импорт JSON<input
 					ref="fileInput"
 					type="file"
@@ -136,71 +140,76 @@ function uploadBackground(event: Event) {
 			/></label>
 		</div>
 		<p v-if="error" role="alert" class="customization-error">{{ error }}</p>
-		<section v-for="section in sections" :key="section.title" class="customization-group">
-			<h3>{{ section.title }}</h3>
+		<details v-for="section in sections" :key="section.title" class="customization-group">
+			<summary>{{ section.title }}</summary>
 			<div v-for="field in section.fields" :key="field.key" class="customization-row">
-				<label :for="`custom-${field.key}`">{{ field.label }}</label
-				><select
+				<label :for="`custom-${field.key}`">{{ field.label }}</label>
+				<SelectMenu
 					v-if="field.kind === 'select'"
-					:id="`custom-${field.key}`"
-					:value="model[field.key]"
-					@change="update(field, ($event.target as HTMLSelectElement).value)"
-				>
-					<option v-for="option in field.options" :key="option" :value="option">
-						{{ optionLabel(option) }}
-					</option></select
-				><input
-					v-else-if="field.kind === 'range'"
-					:id="`custom-${field.key}`"
-					type="range"
-					:min="field.min"
-					:max="field.max"
-					:step="field.step"
-					:value="model[field.key]"
-					@input="update(field, ($event.target as HTMLInputElement).value)"
-				/><input
+					:label="field.label"
+					:model-value="String(model[field.key])"
+					:options="field.options!.map((value) => ({ value, label: optionLabel(value) }))"
+					@update:model-value="update(field, $event)"
+				/>
+				<span v-else-if="field.kind === 'range'" class="settings-range">
+					<input
+						:id="`custom-${field.key}`"
+						type="range"
+						:min="field.min"
+						:max="field.max"
+						:step="field.step"
+						:value="model[field.key]"
+						@input="update(field, ($event.target as HTMLInputElement).value)"
+					/><output>{{ model[field.key] }}</output>
+				</span>
+				<input
 					v-else-if="field.kind === 'color'"
 					:id="`custom-${field.key}`"
 					type="color"
 					:value="model[field.key]"
 					@input="update(field, ($event.target as HTMLInputElement).value)"
-				/><input
+				/>
+				<SettingsSwitch
 					v-else-if="field.kind === 'toggle'"
-					:id="`custom-${field.key}`"
-					type="checkbox"
-					:checked="model[field.key] === true"
-					@change="update(field, ($event.target as HTMLInputElement).checked)"
-				/><input
-					v-else
-					:id="`custom-${field.key}`"
-					type="file"
-					accept="image/png,image/jpeg,image/webp"
-					@change="uploadBackground"
-				/><output v-if="field.kind === 'range'">{{ model[field.key] }}</output
-				><button
+					:label="field.label"
+					:model-value="model[field.key] === true"
+					@update:model-value="update(field, $event)"
+				/>
+				<label v-else class="settings-button customization-file"
+					>Выбрать файл<input
+						:id="`custom-${field.key}`"
+						type="file"
+						accept="image/png,image/jpeg,image/webp"
+						@change="uploadBackground"
+				/></label>
+				<button
 					class="customization-reset"
 					:aria-label="`Сбросить ${field.label}`"
 					title="Сбросить параметр"
 					@click="reset(field.key)"
 				>
-					↺
+					<MenuIcon name="restore" :size="14" />
 				</button>
 			</div>
-		</section>
+		</details>
 	</div>
 </template>
+
 <style scoped>
 .customization-panel {
-	padding: 24px;
+	padding-top: 18px;
+	border-top: calc(1.5px * var(--ui-line, 1)) solid var(--figma-border);
 }
 .customization-heading {
 	display: flex;
-	justify-content: space-between;
 	align-items: center;
+	justify-content: space-between;
 	gap: 16px;
 }
 .customization-heading p {
-	color: var(--muted);
+	margin: 4px 0 0;
+	color: var(--figma-muted);
+	font-size: calc(13px * var(--ui-text, 1));
 }
 .customization-presets {
 	display: flex;
@@ -208,65 +217,65 @@ function uploadBackground(event: Event) {
 	gap: 8px;
 	margin: 16px 0;
 }
-.customization-presets label {
+.customization-panel label.settings-button {
 	position: relative;
 	overflow: hidden;
 }
-.customization-presets input {
+.customization-panel label.settings-button input {
 	position: absolute;
 	inset: 0;
 	opacity: 0;
 	cursor: pointer;
 }
-.customization-group {
-	border-top: 1px solid var(--line);
-	padding: 16px 0;
+.customization-panel label.settings-button:focus-within {
+	outline: 2px solid var(--figma-accent);
+	outline-offset: 2px;
 }
-.customization-group h3 {
-	font-size: 16px;
-	margin: 0 0 12px;
+.customization-group {
+	border-top: calc(1px * var(--ui-line, 1)) solid var(--figma-border);
+}
+.customization-group summary {
+	padding: 12px 0;
+	font-size: calc(15px * var(--ui-text, 1));
+	font-weight: 500;
+	cursor: pointer;
 }
 .customization-row {
 	display: grid;
-	grid-template-columns: minmax(160px, 1fr) minmax(140px, 220px) 50px 30px;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 220px) 28px;
 	align-items: center;
 	gap: 12px;
 	min-height: 42px;
+	font-size: calc(13px * var(--ui-text, 1));
 }
-.customization-row > select,
-.customization-row > input:not([type='checkbox']):not([type='color']) {
+.customization-row > :nth-child(2) {
+	justify-self: end;
+}
+.customization-row > .settings-range {
 	width: 100%;
 }
-.customization-row select {
-	background: var(--control);
-	color: var(--foreground);
-	border: 1px solid var(--line);
-	border-radius: 8px;
-	padding: 6px;
-}
-.customization-row output {
-	font-size: 12px;
-	color: var(--muted);
-	text-align: right;
+.customization-row input[type='color'] {
+	width: 54px;
+	height: 28px;
+	padding: 3px;
 }
 .customization-reset {
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
 	border: 0;
+	border-radius: calc(9px * var(--ui-round, 1));
 	background: transparent;
-	color: var(--muted);
-	font-size: 18px;
+	color: var(--figma-muted);
+	cursor: pointer;
+	transition: color var(--motion-base);
 }
 .customization-reset:hover {
-	color: var(--foreground);
+	color: var(--figma-text);
 }
 .customization-error {
-	color: #ff8a88;
-}
-@media (max-width: 750px) {
-	.customization-row {
-		grid-template-columns: 1fr 1fr 36px;
-	}
-	.customization-row output {
-		display: none;
-	}
+	color: var(--tone-danger);
 }
 </style>

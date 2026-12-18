@@ -1,4 +1,6 @@
-use crate::skins::{Skin, render};
+use crate::skin_profile::{ProfileApi, texture_key, valid_cape};
+use crate::skin_texture::comparable;
+use crate::skins::{Skin, decode_skin, render};
 use crate::storage::{Result, Store};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde::{Deserialize, Serialize};
@@ -7,6 +9,8 @@ use uuid::Uuid;
 
 const MAX_PNG_BYTES: usize = 1_048_576;
 const MAX_ITEMS: usize = 128;
+// 128 entries with the longest names, cape and texture keys take about 64 KB.
+const MAX_INDEX_BYTES: usize = 262_144;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct SavedSkin {
@@ -15,8 +19,26 @@ pub struct SavedSkin {
 	pub slim: bool,
 	#[serde(default)]
 	pub active_for: Vec<String>,
+	/// `None` keeps the profile cape, `"none"` removes it, a UUID equips that cape.
+	#[serde(default)]
+	pub cape_id: Option<String>,
+	/// Minecraft texture identifier, known once the skin has been seen in a profile.
+	#[serde(default)]
+	pub texture_key: Option<String>,
+	/// The arm model was edited here and not applied yet, so profile synchronization
+	/// must not overwrite it.
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub model_pending: bool,
 	#[serde(skip_deserializing)]
 	pub preview: Option<Skin>,
+}
+
+/// The skin currently active in a Minecraft profile.
+pub(crate) struct ProfileLook {
+	pub texture_key: Option<String>,
+	pub slim: bool,
+	pub cape_id: Option<String>,
+	pub bytes: Vec<u8>,
 }
 
 #[derive(Clone, Serialize, sqlx::FromRow)]
@@ -53,9 +75,11 @@ fn directory(store: &Store) -> std::path::PathBuf {
 }
 async fn index(store: &Store) -> Result<Vec<SavedSkin>> {
 	match tokio::fs::read(directory(store).join("index.json")).await {
-		Ok(bytes) if bytes.len() <= 65536 => serde_json::from_slice(&bytes).map_err(|_| {
-			"Повреждён каталог скинов. Восстановите index.json из резервной копии.".into()
-		}),
+		Ok(bytes) if bytes.len() <= MAX_INDEX_BYTES => {
+			serde_json::from_slice(&bytes).map_err(|_| {
+				"Повреждён каталог скинов. Восстановите index.json из резервной копии.".into()
+			})
+		}
 		Ok(_) => Err("Каталог скинов слишком большой".into()),
 		Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
 		Err(_) => Err("Не удалось прочитать каталог скинов".into()),
@@ -102,7 +126,7 @@ fn decode_png(data: &str) -> Result<Vec<u8>> {
 	if bytes.len() > MAX_PNG_BYTES || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
 		return Err("Выберите PNG размером не более 1 МБ".into());
 	}
-	render(&bytes, "local", "ready")?;
+	decode_skin(&bytes)?;
 	Ok(bytes)
 }
 async fn read_skin(store: &Store, id: &str) -> Result<Vec<u8>> {
@@ -119,7 +143,7 @@ async fn read_skin(store: &Store, id: &str) -> Result<Vec<u8>> {
 	let bytes = tokio::fs::read(path)
 		.await
 		.map_err(|_| "Не удалось прочитать скин")?;
-	render(&bytes, "local", "ready")?;
+	decode_skin(&bytes)?;
 	Ok(bytes)
 }
 pub async fn list(store: &Store) -> Result<Vec<SavedSkin>> {
@@ -132,36 +156,151 @@ pub async fn list(store: &Store) -> Result<Vec<SavedSkin>> {
 	}
 	Ok(skins)
 }
-pub async fn save(store: &Store, name: &str, slim: bool, data: &str) -> Result<Vec<SavedSkin>> {
-	let name = valid_name(name)?;
+pub async fn save(
+	store: &Store,
+	name: &str,
+	slim: bool,
+	data: &str,
+	cape_id: Option<&str>,
+) -> Result<Vec<SavedSkin>> {
+	let item = SavedSkin {
+		id: Uuid::new_v4().to_string(),
+		name: valid_name(name)?,
+		slim,
+		active_for: Vec::new(),
+		cape_id: valid_cape(cape_id)?,
+		texture_key: None,
+		model_pending: false,
+		preview: None,
+	};
 	let bytes = decode_png(data)?;
-	let mut skins = index(store).await?;
+	insert(store, index(store).await?, item, &bytes).await?;
+	list(store).await
+}
+async fn insert(
+	store: &Store,
+	mut skins: Vec<SavedSkin>,
+	item: SavedSkin,
+	bytes: &[u8],
+) -> Result<()> {
 	if skins.len() >= MAX_ITEMS {
 		return Err("Библиотека заполнена (128 скинов)".into());
 	}
-	let id = Uuid::new_v4().to_string();
-	let path = skin_path(store, &id)?;
+	let path = skin_path(store, &item.id)?;
 	tokio::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))
 		.await
 		.map_err(|_| "Не удалось создать каталог скинов")?;
-	tokio::fs::write(&path, bytes)
-		.await
-		.map_err(|_| "Не удалось сохранить скин")?;
-	skins.insert(
-		0,
-		SavedSkin {
-			id,
-			name,
-			slim,
-			active_for: Vec::new(),
-			preview: None,
-		},
-	);
+	if tokio::fs::write(&path, bytes).await.is_err() {
+		let _ = tokio::fs::remove_file(path).await;
+		return Err("Не удалось сохранить скин".into());
+	}
+	skins.insert(0, item);
 	if let Err(error) = persist(store, &skins).await {
 		let _ = tokio::fs::remove_file(path).await;
 		return Err(error);
 	}
-	list(store).await
+	Ok(())
+}
+/// Adds the profile skin to the library unless an equal texture is already saved.
+/// Adapted from `preserve_current_profile_skin` in Modrinth App, see `skin_profile.rs`.
+pub(crate) async fn add_profile_skin(store: &Store, look: &ProfileLook) -> Result<()> {
+	let skins = index(store).await?;
+	if find_match(store, &skins, "", look).await?.is_some() {
+		return Ok(());
+	}
+	let item = SavedSkin {
+		id: Uuid::new_v4().to_string(),
+		name: "Скин профиля".into(),
+		slim: look.slim,
+		active_for: Vec::new(),
+		cape_id: look.cape_id.clone(),
+		texture_key: look.texture_key.clone(),
+		model_pending: false,
+		preview: None,
+	};
+	insert(store, skins, item, &look.bytes).await
+}
+/// Whether the library holds a readable skin with this Minecraft texture key.
+pub(crate) async fn has_texture(store: &Store, key: &str) -> Result<bool> {
+	for item in index(store).await? {
+		if item.texture_key.as_deref() == Some(key) && read_skin(store, &item.id).await.is_ok() {
+			return Ok(true);
+		}
+	}
+	Ok(false)
+}
+/// Finds the saved skin shown by the profile: by texture key, otherwise by normalized pixels.
+/// Among equal textures the same arm model wins, then the entry already active for `account`.
+async fn find_match(
+	store: &Store,
+	skins: &[SavedSkin],
+	account: &str,
+	look: &ProfileLook,
+) -> Result<Option<usize>> {
+	let pixels = comparable(&decode_skin(&look.bytes)?);
+	let mut by_key = Vec::new();
+	let mut by_pixels = Vec::new();
+	for (position, item) in skins.iter().enumerate() {
+		// An unreadable file does not represent the skin, even if its key matches.
+		let Ok(bytes) = read_skin(store, &item.id).await else {
+			continue;
+		};
+		if item.texture_key.is_some() && item.texture_key == look.texture_key {
+			by_key.push(position);
+		} else if decode_skin(&bytes).is_ok_and(|saved| comparable(&saved) == pixels) {
+			by_pixels.push(position);
+		}
+	}
+	let candidates = if by_key.is_empty() { by_pixels } else { by_key };
+	Ok(candidates.into_iter().min_by_key(|&position| {
+		let item = &skins[position];
+		(
+			item.slim != look.slim,
+			!item.active_for.iter().any(|id| id == account),
+		)
+	}))
+}
+/// Makes `active_for` reflect the profile and returns the saved skin with the active texture.
+/// Adapted from `sync_saved_skin_with_current_profile` in Modrinth App, see `skin_profile.rs`.
+pub(crate) async fn sync_active(
+	store: &Store,
+	account: &str,
+	look: Option<&ProfileLook>,
+) -> Result<Option<String>> {
+	let mut skins = index(store).await?;
+	let matched = match look {
+		Some(look) => find_match(store, &skins, account, look).await?,
+		None => None,
+	};
+	let mut changed = false;
+	for (position, item) in skins.iter_mut().enumerate() {
+		let mut active = false;
+		if let Some(look) = look
+			&& matched == Some(position)
+		{
+			active = !item.model_pending || item.slim == look.slim;
+			if active && (item.slim != look.slim || item.model_pending) {
+				item.slim = look.slim;
+				item.model_pending = false;
+				changed = true;
+			}
+			if look.texture_key.is_some() && item.texture_key != look.texture_key {
+				item.texture_key = look.texture_key.clone();
+				changed = true;
+			}
+		}
+		if item.active_for.iter().any(|id| id == account) != active {
+			item.active_for.retain(|id| id != account);
+			if active {
+				item.active_for.push(account.into());
+			}
+			changed = true;
+		}
+	}
+	if changed {
+		persist(store, &skins).await?;
+	}
+	Ok(matched.map(|position| skins[position].id.clone()))
 }
 pub async fn rename(
 	store: &Store,
@@ -179,6 +318,7 @@ pub async fn rename(
 	if let Some(slim) = slim {
 		if item.slim != slim {
 			item.active_for.clear();
+			item.model_pending = true;
 		}
 		item.slim = slim;
 	}
@@ -191,8 +331,10 @@ pub async fn update(
 	name: &str,
 	slim: bool,
 	data: Option<&str>,
+	cape_id: Option<&str>,
 ) -> Result<Vec<SavedSkin>> {
 	let name = valid_name(name)?;
+	let cape_id = valid_cape(cape_id)?;
 	let replacement = data.map(decode_png).transpose()?;
 	let mut skins = index(store).await?;
 	let item = skins
@@ -201,7 +343,12 @@ pub async fn update(
 		.ok_or("Скин не найден")?;
 	let changed_appearance = item.slim != slim || replacement.is_some();
 	item.name = name;
+	item.cape_id = cape_id;
+	item.model_pending |= item.slim != slim;
 	item.slim = slim;
+	if replacement.is_some() {
+		item.texture_key = None;
+	}
 	if changed_appearance {
 		item.active_for.clear();
 	}
@@ -288,7 +435,7 @@ pub async fn reset_local(store: &Store, account: &str) -> Result<Vec<SavedSkin>>
 	record_history(store, account, None).await?;
 	list(store).await
 }
-pub async fn bytes(store: &Store, id: &str) -> Result<(Vec<u8>, bool)> {
+async fn bytes(store: &Store, id: &str) -> Result<(Vec<u8>, bool)> {
 	let skins = index(store).await?;
 	let item = skins
 		.iter()
@@ -296,98 +443,34 @@ pub async fn bytes(store: &Store, id: &str) -> Result<(Vec<u8>, bool)> {
 		.ok_or("Скин не найден")?;
 	Ok((read_skin(store, id).await?, item.slim))
 }
-pub async fn upload_microsoft(
-	store: &Store,
-	account: &str,
-	id: &str,
-	token: &str,
-) -> Result<Vec<SavedSkin>> {
-	let client = reqwest::Client::builder()
-		.https_only(true)
-		.redirect(reqwest::redirect::Policy::none())
-		.timeout(std::time::Duration::from_secs(20))
-		.build()
-		.map_err(|_| "Не удалось подготовить соединение Minecraft")?;
-	upload_microsoft_with_client(
-		store,
-		account,
-		id,
-		token,
-		&client,
-		"https://api.minecraftservices.com/minecraft/profile",
-	)
-	.await
+pub(crate) async fn cape(store: &Store, id: &str) -> Result<Option<String>> {
+	let skins = index(store).await?;
+	let item = skins
+		.into_iter()
+		.find(|item| item.id == id)
+		.ok_or("Скин не найден")?;
+	Ok(item.cape_id)
 }
-
-async fn upload_microsoft_with_client(
+/// Uploads a saved skin and records it only after the profile confirms the change.
+pub(crate) async fn upload_microsoft(
 	store: &Store,
-	account: &str,
+	api: &ProfileApi<'_>,
 	id: &str,
-	token: &str,
-	client: &reqwest::Client,
-	endpoint: &str,
 ) -> Result<Vec<SavedSkin>> {
+	let account = api.account;
 	let (bytes, slim) = bytes(store, id).await?;
-	let boundary = format!("urod-{}", Uuid::new_v4());
-	let mut body = format!("--{boundary}\r\nContent-Disposition: form-data; name=\"variant\"\r\n\r\n{}\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\nContent-Type: image/png\r\n\r\n", if slim { "slim" } else { "classic" }).into_bytes();
-	body.extend_from_slice(&bytes);
-	body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
-	let response = client
-		.post(format!("{endpoint}/skins"))
-		.bearer_auth(token)
-		.header(
-			reqwest::header::CONTENT_TYPE,
-			format!("multipart/form-data; boundary={boundary}"),
-		)
-		.body(body)
-		.send()
-		.await
-		.map_err(|_| "Minecraft Services недоступен")?;
-	if !response.status().is_success() {
-		return Err(if response.status() == reqwest::StatusCode::UNAUTHORIZED {
-			"Сессия Minecraft истекла. Войдите в Microsoft снова.".into()
-		} else {
-			format!(
-				"Minecraft Services отклонил скин: HTTP {}",
-				response.status().as_u16()
-			)
-		});
-	}
-	let profile = client
-		.get(endpoint)
-		.bearer_auth(token)
-		.send()
-		.await
-		.map_err(|_| "Не удалось проверить профиль Minecraft")?;
-	if !profile.status().is_success() || profile.content_length().is_some_and(|n| n > 65536) {
-		return Err("Не удалось проверить профиль Minecraft после загрузки".into());
-	}
-	let body = profile
-		.bytes()
-		.await
-		.map_err(|_| "Не удалось прочитать профиль Minecraft")?;
-	if body.len() > 65536 {
-		return Err("Ответ профиля Minecraft слишком большой".into());
-	}
-	let value: serde_json::Value =
-		serde_json::from_slice(&body).map_err(|_| "Некорректный профиль Minecraft")?;
-	let profile_id = value["id"].as_str().unwrap_or("");
-	let account_id = account.replace('-', "");
-	if !profile_id.eq_ignore_ascii_case(&account_id) {
-		return Err("Minecraft вернул другой профиль".into());
-	}
-	let active = value["skins"]
-		.as_array()
-		.and_then(|items| items.iter().find(|item| item["state"] == "ACTIVE"))
+	api.upload_skin(&bytes, slim).await?;
+	let profile = api.fetch().await?;
+	let active = profile
+		.active_skin()
 		.ok_or("Скин ещё не появился в профиле Minecraft. Проверьте позже.")?;
-	let variant = active["variant"].as_str().unwrap_or("");
-	if !variant.eq_ignore_ascii_case(if slim { "slim" } else { "classic" }) {
+	if !active
+		.variant
+		.eq_ignore_ascii_case(if slim { "slim" } else { "classic" })
+	{
 		return Err("Minecraft вернул другую модель скина".into());
 	}
-	let skin_url = active["url"]
-		.as_str()
-		.ok_or("Minecraft не вернул URL скина")?;
-	let parsed = url::Url::parse(skin_url).map_err(|_| "Некорректный URL скина Minecraft")?;
+	let parsed = url::Url::parse(&active.url).map_err(|_| "Некорректный URL скина Minecraft")?;
 	if !["http", "https"].contains(&parsed.scheme())
 		|| parsed.host_str() != Some("textures.minecraft.net")
 		|| !parsed.path().starts_with("/texture/")
@@ -395,7 +478,7 @@ async fn upload_microsoft_with_client(
 		return Err("Minecraft вернул недопустимый URL скина".into());
 	}
 	sqlx::query("UPDATE accounts SET skin_url = ?, skin_provider = 'mojang' WHERE uuid = ?")
-		.bind(skin_url)
+		.bind(&active.url)
 		.bind(account)
 		.execute(&store.pool)
 		.await
@@ -405,6 +488,8 @@ async fn upload_microsoft_with_client(
 		item.active_for.retain(|value| value != account);
 		if item.id == id {
 			item.active_for.push(account.into());
+			item.texture_key = texture_key(&active.url);
+			item.model_pending = false;
 		}
 	}
 	persist(store, &skins).await?;
@@ -417,79 +502,114 @@ async fn upload_microsoft_with_client(
 	list(store).await
 }
 
-pub async fn reset_microsoft(store: &Store, account: &str, token: &str) -> Result<Vec<SavedSkin>> {
-	let previous_url: Option<String> =
-		sqlx::query_scalar("SELECT skin_url FROM accounts WHERE uuid = ?")
-			.bind(account)
-			.fetch_optional(&store.pool)
-			.await
-			.map_err(|_| "Не удалось прочитать текущий скин")?
-			.flatten();
-	let client = reqwest::Client::builder()
-		.https_only(true)
-		.redirect(reqwest::redirect::Policy::none())
-		.timeout(std::time::Duration::from_secs(20))
-		.build()
-		.map_err(|_| "Не удалось подготовить соединение Minecraft")?;
-	let endpoint = "https://api.minecraftservices.com/minecraft/profile";
-	let response = client
-		.delete(format!("{endpoint}/skins/active"))
-		.bearer_auth(token)
-		.send()
-		.await
-		.map_err(|_| "Minecraft Services недоступен")?;
-	if !response.status().is_success() {
-		return Err(format!(
-			"Minecraft Services отклонил сброс: HTTP {}",
-			response.status().as_u16()
-		));
-	}
-	let profile = client
-		.get(endpoint)
-		.bearer_auth(token)
-		.send()
-		.await
-		.map_err(|_| "Не удалось проверить сброс скина")?;
-	if !profile.status().is_success() || profile.content_length().is_some_and(|n| n > 65536) {
-		return Err("Не удалось проверить сброс скина".into());
-	}
-	let body = profile
-		.bytes()
-		.await
-		.map_err(|_| "Не удалось прочитать профиль Minecraft")?;
-	if body.len() > 65536 {
-		return Err("Ответ профиля Minecraft слишком большой".into());
-	}
-	let value: serde_json::Value =
-		serde_json::from_slice(&body).map_err(|_| "Некорректный профиль Minecraft")?;
-	if !value["id"]
-		.as_str()
-		.unwrap_or("")
-		.eq_ignore_ascii_case(&account.replace('-', ""))
-	{
-		return Err("Minecraft вернул другой профиль".into());
-	}
-	let active_url = value["skins"]
-		.as_array()
-		.and_then(|items| items.iter().find(|item| item["state"] == "ACTIVE"))
-		.and_then(|item| item["url"].as_str());
-	if previous_url
-		.as_deref()
-		.is_some_and(|url| Some(url) == active_url)
-	{
-		return Err("Minecraft всё ещё показывает прежний скин. Проверьте профиль позже.".into());
-	}
-	sqlx::query("UPDATE accounts SET skin_url = NULL, skin_provider = 'fallback' WHERE uuid = ?")
-		.bind(account)
-		.execute(&store.pool)
-		.await
-		.map_err(|_| "Не удалось сохранить сброс скина")?;
-	reset_local(store, account).await
-}
-
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	async fn upload_microsoft_with_client(
+		store: &Store,
+		account: &str,
+		id: &str,
+		token: &str,
+		client: &reqwest::Client,
+		endpoint: &str,
+	) -> Result<Vec<SavedSkin>> {
+		let api = ProfileApi::with_client(client.clone(), endpoint, account, token);
+		upload_microsoft(store, &api, id).await
+	}
+	#[tokio::test]
+	async fn reads_the_previous_index_format_and_keeps_the_profile_cape() {
+		let directory = std::env::temp_dir().join(format!("urod-skin-index-{}", Uuid::new_v4()));
+		let store = Store::open(directory.clone()).await.unwrap();
+		let id = Uuid::new_v4().to_string();
+		let library = directory.join("skin-library");
+		tokio::fs::create_dir_all(&library).await.unwrap();
+		tokio::fs::write(
+			library.join(format!("{id}.png")),
+			include_bytes!("../assets/steve.png"),
+		)
+		.await
+		.unwrap();
+		tokio::fs::write(
+			library.join("index.json"),
+			serde_json::json!([{"id": id, "name": "Старый", "slim": true, "active_for": ["a"], "preview": null}])
+				.to_string(),
+		)
+		.await
+		.unwrap();
+		let skins = list(&store).await.expect("old index");
+		assert_eq!(skins[0].name, "Старый");
+		assert_eq!(skins[0].active_for, ["a"]);
+		assert!(skins[0].preview.is_some());
+		assert!(skins[0].cape_id.is_none() && skins[0].texture_key.is_none());
+		let json = serde_json::to_value(&skins[0]).unwrap();
+		assert!(json["cape_id"].is_null() && json["texture_key"].is_null());
+		store.pool.close().await;
+		tokio::fs::remove_dir_all(directory).await.unwrap();
+	}
+	#[tokio::test]
+	async fn cape_preference_is_validated_and_does_not_reset_the_active_skin() {
+		let directory = std::env::temp_dir().join(format!("urod-skin-cape-{}", Uuid::new_v4()));
+		let store = Store::open(directory.clone()).await.unwrap();
+		store.add_offline("cape_test").await.unwrap();
+		let account = crate::storage::offline_uuid("cape_test").to_string();
+		let png = BASE64_STANDARD.encode(include_bytes!("../assets/steve.png"));
+		assert!(
+			save(&store, "Скин", false, &png, Some("../cape"))
+				.await
+				.is_err()
+		);
+		assert!(list(&store).await.unwrap().is_empty());
+		let saved = save(&store, "Скин", false, &png, Some("none"))
+			.await
+			.unwrap();
+		assert_eq!(saved[0].cape_id.as_deref(), Some("none"));
+		let id = saved[0].id.clone();
+		apply_local(&store, &account, &id).await.unwrap();
+		assert!(
+			update(&store, &id, "Скин", false, None, Some("bad"))
+				.await
+				.is_err()
+		);
+		let cape = Uuid::new_v4();
+		let updated = update(
+			&store,
+			&id,
+			"Скин",
+			false,
+			None,
+			Some(&cape.simple().to_string()),
+		)
+		.await
+		.unwrap();
+		assert_eq!(updated[0].cape_id, Some(cape.hyphenated().to_string()));
+		assert_eq!(updated[0].active_for, [account.as_str()]);
+		let cleared = update(&store, &id, "Скин", false, None, None)
+			.await
+			.unwrap();
+		assert!(cleared[0].cape_id.is_none());
+		store.pool.close().await;
+		tokio::fs::remove_dir_all(directory).await.unwrap();
+	}
+	#[tokio::test]
+	async fn the_largest_possible_library_stays_readable() {
+		let directory = std::env::temp_dir().join(format!("urod-skin-limit-{}", Uuid::new_v4()));
+		let store = Store::open(directory.clone()).await.unwrap();
+		let item = SavedSkin {
+			id: Uuid::new_v4().to_string(),
+			name: "\u{1F600}".repeat(48),
+			slim: false,
+			active_for: vec![Uuid::new_v4().to_string(); 8],
+			cape_id: Some(Uuid::new_v4().to_string()),
+			texture_key: Some("a".repeat(64)),
+			model_pending: true,
+			preview: None,
+		};
+		persist(&store, &vec![item; MAX_ITEMS]).await.unwrap();
+		assert_eq!(index(&store).await.unwrap().len(), MAX_ITEMS);
+		store.pool.close().await;
+		tokio::fs::remove_dir_all(directory).await.unwrap();
+	}
 	#[test]
 	fn rejects_invalid_skin_data_and_unsafe_names() {
 		assert!(decode_png("data:image/png;base64,YWJj").is_err());
@@ -503,9 +623,9 @@ mod tests {
 		store.add_offline("offline_test").await.unwrap();
 		let account = crate::storage::offline_uuid("offline_test").to_string();
 		let png = BASE64_STANDARD.encode(include_bytes!("../assets/steve.png"));
-		let first = save(&store, "Первый", false, &png).await.unwrap();
+		let first = save(&store, "Первый", false, &png, None).await.unwrap();
 		let first_id = first[0].id.clone();
-		let second = save(&store, "Второй", true, &png).await.unwrap();
+		let second = save(&store, "Второй", true, &png, None).await.unwrap();
 		let second_id = second[0].id.clone();
 		assert_eq!(second.len(), 2);
 		let edited = rename(&store, &second_id, "Переименован", Some(false))
@@ -529,7 +649,7 @@ mod tests {
 		assert_eq!(history(&store, &account).await.unwrap().len(), 2);
 		let original = bytes(&store, &second_id).await.unwrap().0;
 		assert!(
-			update(&store, &second_id, "Изменён", true, Some("not a PNG"))
+			update(&store, &second_id, "Изменён", true, Some("not a PNG"), None)
 				.await
 				.is_err()
 		);
@@ -542,9 +662,16 @@ mod tests {
 			.write_to(&mut encoded, image::ImageFormat::Png)
 			.unwrap();
 		let replacement = BASE64_STANDARD.encode(encoded.into_inner());
-		let updated = update(&store, &second_id, "Изменён", true, Some(&replacement))
-			.await
-			.unwrap();
+		let updated = update(
+			&store,
+			&second_id,
+			"Изменён",
+			true,
+			Some(&replacement),
+			None,
+		)
+		.await
+		.unwrap();
 		assert_eq!(updated[0].name, "Изменён");
 		assert!(updated[0].slim);
 		assert!(updated[0].active_for.is_empty());
@@ -584,6 +711,7 @@ mod tests {
 				&format!("Skin {n}"),
 				n % 2 == 1,
 				&BASE64_STANDARD.encode(output.into_inner()),
+				None,
 			)
 			.await
 			.expect("PNG import");
@@ -610,7 +738,11 @@ mod tests {
 			);
 		}
 		let malformed = BASE64_STANDARD.encode(b"\x89PNG\r\n\x1a\ninvalid");
-		assert!(save(&store, "broken", false, &malformed).await.is_err());
+		assert!(
+			save(&store, "broken", false, &malformed, None)
+				.await
+				.is_err()
+		);
 		let invalid_size = image::DynamicImage::new_rgba8(32, 32);
 		let mut output = std::io::Cursor::new(Vec::new());
 		invalid_size
@@ -621,7 +753,8 @@ mod tests {
 				&store,
 				"wrong size",
 				false,
-				&BASE64_STANDARD.encode(output.into_inner())
+				&BASE64_STANDARD.encode(output.into_inner()),
+				None
 			)
 			.await
 			.is_err()
@@ -687,7 +820,7 @@ mod tests {
 			.expect("synthetic profile");
 		let account = account_id.to_string();
 		let png = BASE64_STANDARD.encode(include_bytes!("../assets/steve.png"));
-		let id = save(&store, "Mock Skin", false, &png).await.unwrap()[0]
+		let id = save(&store, "Mock Skin", false, &png, None).await.unwrap()[0]
 			.id
 			.clone();
 		let server = tiny_http::Server::http("127.0.0.1:0").expect("mock bind");
@@ -795,7 +928,7 @@ mod tests {
 		let directory = std::env::temp_dir().join(format!("urod-skin-link-{}", Uuid::new_v4()));
 		let store = Store::open(directory.clone()).await.unwrap();
 		let png = BASE64_STANDARD.encode(include_bytes!("../assets/steve.png"));
-		let saved = save(&store, "Link test", false, &png).await.unwrap();
+		let saved = save(&store, "Link test", false, &png, None).await.unwrap();
 		let id = &saved[0].id;
 		let path = skin_path(&store, id).unwrap();
 		tokio::fs::remove_file(&path).await.unwrap();

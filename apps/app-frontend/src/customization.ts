@@ -236,6 +236,7 @@ export function applyCustomization(input: unknown) {
 				: 'dark'
 			: value.theme
 	root.dataset.theme = theme
+	root.dataset.palette = value.palette
 	root.dataset.navStyle = value.navStyle
 	root.dataset.density = value.density
 	root.dataset.cardStyle = value.cardStyle
@@ -257,9 +258,12 @@ export function applyCustomization(input: unknown) {
 	root.style.setProperty('--ui-font', value.fontFamily)
 	root.style.setProperty('--ui-font-size', `${value.fontSize}px`)
 	root.style.setProperty('--ui-font-weight', String(value.fontWeight))
+	root.style.setProperty('--ui-text', String(value.fontSize / defaults.fontSize))
 	root.style.setProperty('--ui-scale', String(value.scale))
 	root.style.setProperty('--ui-radius', `${value.radius}px`)
+	root.style.setProperty('--ui-round', String(value.radius / defaults.radius))
 	root.style.setProperty('--ui-border', `${value.borderWidth}px`)
+	root.style.setProperty('--ui-line', String(value.borderWidth))
 	root.style.setProperty('--ui-shadow', String(value.shadow))
 	root.style.setProperty('--ui-opacity', String(value.panelOpacity))
 	root.style.setProperty(
@@ -268,7 +272,7 @@ export function applyCustomization(input: unknown) {
 			.toString(16)
 			.padStart(2, '0')}`,
 	)
-	root.style.setProperty('--ui-sidebar-width', `${value.sidebarWidth}px`)
+	root.style.setProperty('--ui-rail', String(value.sidebarWidth / defaults.sidebarWidth))
 	root.style.setProperty('--ui-columns', String(value.libraryColumns))
 	root.style.setProperty('--ui-motion', value.reducedMotion ? '0' : String(value.animationSpeed))
 	root.style.setProperty('--ui-bg-size', value.backgroundSize)

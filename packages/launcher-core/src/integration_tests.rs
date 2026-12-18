@@ -24,6 +24,7 @@ fn create(name: &str, loader: Loader) -> CreateInstance {
 		memory_mb: 2048,
 		window_width: None,
 		window_height: None,
+		fullscreen: None,
 		java_path: None,
 	}
 }
@@ -47,6 +48,27 @@ async fn named_instance_uses_persistent_minecraft_directory_and_metadata() {
 		engine.instance_path(&instance.id).unwrap(),
 		folder.join(".minecraft")
 	);
+}
+
+#[tokio::test]
+async fn instance_window_and_memory_overrides_survive_engine_reopen() {
+	let (root, engine) = engine().await;
+	let mut request = create("Window overrides", Loader::Vanilla);
+	request.memory_mb = 3072;
+	request.window_width = Some(1280);
+	request.window_height = Some(720);
+	request.fullscreen = Some(true);
+	let created = engine.create_instance(request).await.unwrap();
+	let reopened = Engine::open(root.path().into(), engine.pool.clone())
+		.await
+		.unwrap();
+	let saved = reopened.instance(&created.id).await.unwrap();
+	assert_eq!(saved.memory_mb, 3072);
+	assert_eq!(
+		saved.window_width.zip(saved.window_height),
+		Some((1280, 720))
+	);
+	assert_eq!(saved.fullscreen, Some(true));
 }
 
 #[tokio::test]

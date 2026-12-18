@@ -19,6 +19,7 @@ export type Settings = {
 	download_parallelism: number
 	window_width: number | null
 	window_height: number | null
+	fullscreen: boolean | null
 	java_path: string
 	java_paths: Record<string, string>
 	game_directory: string
@@ -48,4 +49,8 @@ export const officialEdition: Edition = {
 	description:
 		'Создавай свои сборки, играй на сервере и исследуй Minecraft вместе с Городом Уродов.',
 	manifest: null,
+}
+export type OfficialUpdateStatus = {
+	phase: 'checking' | 'current' | 'available' | 'error'
+	version?: string
 }

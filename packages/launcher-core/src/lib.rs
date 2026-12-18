@@ -9,7 +9,9 @@ mod java;
 mod minecraft;
 mod models;
 mod packs;
+pub mod resources;
 mod statistics;
+mod worlds;
 pub use download::{DownloadManager, Operation};
 pub use models::*;
 use sqlx::SqlitePool;
@@ -20,6 +22,7 @@ use std::{
 	sync::{Arc, RwLock},
 };
 use tokio::sync::Mutex;
+pub use worlds::{GameMode, World};
 
 #[derive(thiserror::Error, Debug)]
 pub enum Error {

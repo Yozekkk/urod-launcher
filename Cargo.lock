@@ -6308,7 +6308,7 @@ dependencies = [
 
 [[package]]
 name = "urod-launcher"
-version = "2.2.5"
+version = "2.9.9"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -6358,6 +6358,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "daedalus",
+ "flate2",
  "futures-util",
  "hex",
  "image",

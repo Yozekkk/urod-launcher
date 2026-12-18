@@ -1,724 +1,754 @@
+<!--
+	Page flow (equipped skin, pending selection, apply action, drop target) is adapted from
+	Modrinth App: apps/app-frontend/src/pages/Skins.vue
+	https://github.com/modrinth/code at 85152a911e0b7850f758339d1ccd7560364c82a4
+	Copyright Rinth, Inc. and contributors. SPDX-License-Identifier: GPL-3.0-only
+	Modified for UrodLauncher in December 2026: Figma frame 3:1012, UrodLauncher library and history.
+-->
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { invoke } from '../ipc-diagnostics.ts'
-import { SkinViewer } from 'skinview3d'
-import type { Account, Skin } from '../models'
-import SkinPreview from './SkinPreview.vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { displayError } from '../game-api'
+import { usePageLoading } from '../loading-bar'
+import { notify } from '../notifications'
+import type { Account } from '../models'
+import {
+	skinApi,
+	type SavedSkin,
+	type SkinDraft,
+	type SkinHistoryEntry,
+	type SkinProfile,
+} from '../skins/api'
+import { SkinThumbnails } from '../skins/thumbnails'
+import AppIcon from './AppIcon.vue'
+import SkinCard from './skins/SkinCard.vue'
+import SkinEditDialog from './skins/SkinEditDialog.vue'
+import SkinPreview from './skins/SkinPreview.vue'
+import MenuIcon from './ui/MenuIcon.vue'
 
-export type SavedSkin = {
-	id: string
-	name: string
-	slim: boolean
-	active_for: string[]
-	preview: Skin | null
-}
-type SkinHistoryEntry = {
-	id: number
-	account_uuid: string
-	skin_id: string | null
-	skin_name: string
-	applied_at: string
-}
-const props = defineProps<{
-	accounts: Account[]
-	activeAccount: Account | null | undefined
-	reducedMotion: boolean
-}>()
+/** The skin worn in the Minecraft profile that is not in the library yet. */
+const PROFILE_SKIN = 'profile'
+const props = defineProps<{ account: Account; reducedMotion: boolean }>()
 const emit = defineEmits<{ applied: [account: Account] }>()
-const items = shallowRef<SavedSkin[]>([])
+const editor = useTemplateRef<InstanceType<typeof SkinEditDialog>>('editor')
+const removeDialog = useTemplateRef<HTMLDialogElement>('removeDialog')
+const skins = shallowRef<SavedSkin[]>([])
 const history = shallowRef<SkinHistoryEntry[]>([])
-let historyRequest = 0
-const thumbnails = shallowRef<Record<string, string>>({})
-const thumbnailCache = new Map<string, { texture: string; slim: boolean; image: string }>()
-let thumbnailViewer: SkinViewer | null = null
-let thumbnailGeneration = 0
-let thumbnailQueue: Promise<void> = Promise.resolve()
-const selectedId = shallowRef('')
-const accountId = shallowRef('')
-const name = shallowRef('')
-const slim = shallowRef(false)
-const busy = shallowRef(false)
-const error = shallowRef('')
-const message = shallowRef('')
-const editName = shallowRef('')
-const editSlim = shallowRef(false)
-const editTexture = shallowRef<string | null>(null)
-const pendingTexture = shallowRef<string | null>(null)
-const addDialog = ref<HTMLDialogElement | null>(null)
-const editDialog = ref<HTMLDialogElement | null>(null)
-const addOpen = shallowRef(false)
-const editOpen = shallowRef(false)
-const selected = computed(() => items.value.find((item) => item.id === selectedId.value))
-const account = computed(() => props.accounts.find((item) => item.uuid === accountId.value))
-const active = computed(() => selected.value?.active_for.includes(accountId.value) ?? false)
-async function loadHistory() {
-	const id = accountId.value
-	const request = ++historyRequest
-	if (!id) {
-		history.value = []
-		return
-	}
-	try {
-		const entries = await invoke<SkinHistoryEntry[]>('skin_library_history', { account: id })
-		if (request === historyRequest) history.value = entries
-	} catch (reason) {
-		if (request === historyRequest) error.value = String(reason)
-	}
-}
-watch(accountId, () => void loadHistory())
-watch(
-	() => props.activeAccount?.uuid,
-	(value) => {
-		if (value && !accountId.value) accountId.value = value
-	},
-	{ immediate: true },
-)
-async function load() {
-	try {
-		items.value = await invoke<SavedSkin[]>('skin_library_list', {
-			account: props.activeAccount?.uuid,
-		})
-		if (!selectedId.value) {
-			selectedId.value = items.value[0]?.id || ''
-			editName.value = items.value[0]?.name || ''
+const profile = shallowRef<SkinProfile | null>(null)
+const images = shallowRef<Record<string, string>>({})
+const selectedId = ref('')
+const loading = ref(true)
+const profileLoading = ref(true)
+const error = ref('')
+const profileError = ref('')
+const busy = ref('')
+const dialogOpen = ref(false)
+const dragging = ref(false)
+const expanded = ref(true)
+const removing = shallowRef<SavedSkin | null>(null)
+const dates = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' })
+let thumbnails: SkinThumbnails | null = null
+let unmounted = false
+usePageLoading(loading)
+
+const account = computed(() => props.account.uuid)
+const isActive = (skin: SavedSkin) => skin.active_for.includes(account.value)
+const profileSkin = computed(() => {
+	const current = profile.value?.current
+	return current && !current.saved_id ? current : null
+})
+const selected = computed(() => skins.value.find((skin) => skin.id === selectedId.value) || null)
+const shown = computed(() => {
+	const skin = selected.value
+	if (skin)
+		return {
+			name: skin.name,
+			texture: skin.preview?.texture || null,
+			slim: skin.slim,
+			active: isActive(skin),
+			capeId: skin.cape_id,
 		}
-	} catch (reason) {
-		error.value = String(reason)
+	const current = profile.value?.current
+	if (!current) return null
+	return {
+		name: props.account.nickname,
+		texture: current.texture,
+		slim: current.slim,
+		active: true,
+		capeId: null,
 	}
+})
+const shownCape = computed(() => {
+	const id = shown.value?.capeId
+	if (id === 'none') return undefined
+	return profile.value?.capes.find((cape) => (id ? cape.id === id : cape.equipped))?.texture
+})
+
+function selectInitial() {
+	if (selectedId.value === PROFILE_SKIN || selected.value) return
+	selectedId.value =
+		skins.value.find(isActive)?.id || (profileSkin.value ? PROFILE_SKIN : skins.value[0]?.id) || ''
 }
-onMounted(() => {
-	void load()
-})
-watch(items, (skins) => {
-	const generation = ++thumbnailGeneration
-	thumbnailQueue = thumbnailQueue
-		.then(async () => {
-			const next: Record<string, string> = {}
-			const ids = new Set(skins.map((skin) => skin.id))
-			for (const id of thumbnailCache.keys()) {
-				if (!ids.has(id)) thumbnailCache.delete(id)
-			}
-			for (const skin of skins) {
-				const cached = thumbnailCache.get(skin.id)
-				if (cached?.texture === skin.preview?.texture && cached?.slim === skin.slim)
-					next[skin.id] = cached.image
-			}
-			thumbnails.value = next
-			for (const skin of skins) {
-				if (generation !== thumbnailGeneration) return
-				const texture = skin.preview?.texture
-				if (!texture || next[skin.id]) continue
-				try {
-					if (!thumbnailViewer) {
-						thumbnailViewer = new SkinViewer({
-							canvas: document.createElement('canvas'),
-							width: 120,
-							height: 164,
-							zoom: 1.05,
-							preserveDrawingBuffer: true,
-							renderPaused: true,
-							enableControls: false,
-						})
-						thumbnailViewer.playerObject.rotation.y = 0.38
-					}
-					await thumbnailViewer.loadSkin(texture, { model: skin.slim ? 'slim' : 'default' })
-					if (generation !== thumbnailGeneration) return
-					thumbnailViewer.render()
-					const image = thumbnailViewer.canvas.toDataURL('image/png')
-					thumbnailCache.set(skin.id, { texture, slim: skin.slim, image })
-					thumbnails.value = {
-						...thumbnails.value,
-						[skin.id]: image,
-					}
-				} catch {
-					// Keep the validated head preview when WebGL is unavailable.
-				}
-				await new Promise<void>((resolve) => setTimeout(resolve, 0))
-			}
-		})
-		.catch(() => {})
-})
-onUnmounted(() => {
-	thumbnailGeneration++
-	void thumbnailQueue.finally(() => {
-		thumbnailViewer?.dispose()
-		thumbnailViewer = null
-		thumbnailCache.clear()
-	})
-})
-async function run(command: string, args: Record<string, unknown>, success: string) {
-	busy.value = true
-	error.value = ''
-	message.value = ''
+async function loadHistory() {
+	history.value = await skinApi.history(account.value)
+}
+async function loadProfile(force = false) {
+	profileLoading.value = true
+	profileError.value = ''
 	try {
-		items.value = await invoke<SavedSkin[]>(command, {
-			...args,
-			account: props.activeAccount?.uuid,
-		})
-		if (command === 'skin_library_apply' || command === 'skin_library_reset') await loadHistory()
-		message.value = success
-		if (account.value && (command === 'skin_library_apply' || command === 'skin_library_reset'))
-			emit('applied', account.value)
+		profile.value = await skinApi.profile(account.value, force)
+		// Reading the profile also corrects which saved skin is marked as active.
+		skins.value = await skinApi.list(account.value)
 	} catch (reason) {
-		error.value = String(reason)
+		profileError.value = displayError(reason)
 	} finally {
-		busy.value = false
+		profileLoading.value = false
+		selectInitial()
 	}
 }
-function readSkinFile(file: File | undefined) {
-	if (!file) return
-	if (file.size > 1_048_576 || file.type !== 'image/png') {
-		error.value = 'Выберите PNG размером до 1 МБ'
-		return
-	}
-	const reader = new FileReader()
-	reader.onload = () => {
-		const data = reader.result
-		if (typeof data !== 'string') return
-		pendingTexture.value = data
-		if (!name.value.trim()) name.value = file.name.replace(/\.png$/i, '')
-		addOpen.value = true
-		addDialog.value?.showModal()
-		addDialog.value?.focus()
-	}
-	reader.onerror = () => {
-		error.value = 'Не удалось прочитать файл'
-	}
-	reader.readAsDataURL(file)
-}
-function upload(event: Event) {
-	const input = event.target as HTMLInputElement
-	readSkinFile(input.files?.[0])
-	input.value = ''
-}
-function dropSkin(event: DragEvent) {
-	prepareAdd()
-	readSkinFile(event.dataTransfer?.files[0])
-}
-function prepareAdd() {
+async function load() {
+	loading.value = true
 	error.value = ''
-	name.value = ''
-	slim.value = false
-	pendingTexture.value = null
+	try {
+		const [list] = await Promise.all([skinApi.list(account.value), loadHistory()])
+		skins.value = list
+	} catch (reason) {
+		error.value = displayError(reason)
+	} finally {
+		loading.value = false
+	}
+	if (skins.value.some(isActive)) selectInitial()
+	await loadProfile()
 }
-async function saveNew() {
-	if (!pendingTexture.value) return
-	await run(
-		'skin_library_save',
-		{ name: name.value.trim(), slim: slim.value, data: pendingTexture.value },
-		'Скин сохранён в библиотеке',
+async function run(key: string, action: () => Promise<SavedSkin[]>, title: string, text = '') {
+	if (busy.value) return false
+	busy.value = key
+	try {
+		skins.value = await action()
+		notify({ type: 'success', title, text })
+		return true
+	} catch (reason) {
+		notify({ type: 'error', title: 'Не удалось выполнить действие', text: displayError(reason) })
+		return false
+	} finally {
+		busy.value = ''
+	}
+}
+async function profileChanged() {
+	emit('applied', props.account)
+	await Promise.allSettled([loadHistory(), loadProfile(true)])
+}
+async function apply() {
+	const skin = selected.value
+	if (!skin) return
+	const done = await run(
+		'apply',
+		() => skinApi.apply(account.value, skin.id),
+		'Скин применён',
+		`«${skin.name}» проверен в профиле Minecraft`,
 	)
-	if (error.value) return
-	selectedId.value = items.value[0]?.id || ''
-	addDialog.value?.close()
-	addOpen.value = false
+	// The skin may be applied even when a later step, such as the cape, failed.
+	if (done) await profileChanged()
+	else await loadProfile(true)
 }
-function showEdit() {
-	if (!selected.value) return
-	error.value = ''
-	editName.value = selected.value.name
-	editSlim.value = selected.value.slim
-	editTexture.value = null
-	editOpen.value = true
-	editDialog.value?.showModal()
-	editDialog.value?.focus()
+async function reset() {
+	const done = await run(
+		'reset',
+		() => skinApi.reset(account.value),
+		'Стандартный скин восстановлен',
+	)
+	if (!done) return
+	selectedId.value = PROFILE_SKIN
+	await profileChanged()
 }
-function closeEdit() {
-	editOpen.value = false
-	editTexture.value = null
+async function importCurrent() {
+	const done = await run(
+		'import',
+		() => skinApi.importCurrent(account.value),
+		'Скин профиля сохранён в библиотеку',
+	)
+	if (!done) return
+	selectedId.value = skins.value.find(isActive)?.id || ''
+	await loadProfile()
 }
-function replaceTexture(event: Event) {
-	const input = event.target as HTMLInputElement
-	const file = input.files?.[0]
-	input.value = ''
-	if (!file) return
-	editTexture.value = null
-	if (file.size > 1_048_576 || file.type !== 'image/png') {
-		error.value = 'Выберите PNG размером до 1 МБ'
+async function saveSkin(draft: SkinDraft, texture: string | null, skin: SavedSkin | null) {
+	if (!skin) {
+		const known = new Set(skins.value.map((item) => item.id))
+		skins.value = await skinApi.save(account.value, draft, texture || '')
+		selectedId.value = skins.value.find((item) => !known.has(item.id))?.id || selectedId.value
+		notify({ type: 'success', title: 'Скин сохранён в библиотеку' })
 		return
 	}
-	const reader = new FileReader()
-	reader.onload = () => {
-		if (typeof reader.result !== 'string') return
-		error.value = ''
-		editTexture.value = reader.result
-	}
-	reader.onerror = () => {
-		error.value = 'Не удалось прочитать файл'
-	}
-	reader.readAsDataURL(file)
+	const wasActive = isActive(skin)
+	skins.value = await skinApi.update(account.value, skin.id, draft, texture)
+	const updated = skins.value.find((item) => item.id === skin.id)
+	const outdated = wasActive && updated && !isActive(updated)
+	notify({
+		type: 'success',
+		title: 'Скин изменён',
+		text: outdated ? 'Примените его к профилю снова' : '',
+	})
 }
-function selectSkin(item: SavedSkin) {
-	selectedId.value = item.id
-	editName.value = item.name
-	editSlim.value = item.slim
+function askRemove(skin: SavedSkin) {
+	removing.value = skin
+	removeDialog.value?.showModal()
 }
 async function remove() {
-	if (!selected.value || !window.confirm(`Удалить «${selected.value.name}» из библиотеки?`)) return
-	const id = selected.value.id
-	const activeAccount = account.value
-	const wasActive = activeAccount && selected.value.active_for.includes(activeAccount.uuid)
-	await run('skin_library_remove', { id }, 'Скин удалён')
-	if (error.value) return
-	selectedId.value = items.value[0]?.id || ''
-	if (wasActive && activeAccount) emit('applied', activeAccount)
-}
-async function saveEdit() {
-	if (!selected.value || !editName.value.trim()) return
-	const wasActive = account.value && selected.value.active_for.includes(account.value.uuid)
-	const hadActiveAccounts = selected.value.active_for.length > 0
-	const appearanceChanged = editSlim.value !== selected.value.slim || editTexture.value !== null
-	await run(
-		'skin_library_update',
-		{
-			id: selected.value.id,
-			name: editName.value,
-			slim: editSlim.value,
-			data: editTexture.value,
-		},
-		appearanceChanged && hadActiveAccounts
-			? 'Скин изменён. Примените его к аккаунту снова.'
-			: 'Скин изменён',
+	const skin = removing.value
+	removeDialog.value?.close()
+	if (!skin) return
+	const done = await run(
+		'remove',
+		() => skinApi.remove(account.value, skin.id),
+		`«${skin.name}» удалён из библиотеки`,
 	)
-	if (!error.value) {
-		if (wasActive && appearanceChanged && account.value) emit('applied', account.value)
-		editDialog.value?.close()
-		editOpen.value = false
+	if (!done) return
+	if (selectedId.value === skin.id) selectedId.value = ''
+	await loadProfile()
+}
+async function add(file: File | undefined) {
+	if (!file) return
+	try {
+		await editor.value?.add(file)
+	} catch (reason) {
+		notify({ type: 'error', title: 'Файл не подходит', text: displayError(reason) })
 	}
 }
-async function promptRename() {
-	if (!selected.value) return
-	const next = window.prompt('Название скина', selected.value.name)
-	if (next === null || next.trim() === selected.value.name) return
-	await run(
-		'skin_library_rename',
-		{ id: selected.value.id, name: next, slim: null },
-		'Скин переименован',
+function chooseFile(event: Event) {
+	const input = event.target as HTMLInputElement
+	void add(input.files?.[0])
+	input.value = ''
+}
+function dropFile(event: DragEvent) {
+	dragging.value = false
+	void add(event.dataTransfer?.files[0])
+}
+function leaveDropZone(event: DragEvent) {
+	if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null))
+		dragging.value = false
+}
+
+const wanted = computed(() => {
+	const list = skins.value.flatMap((skin) =>
+		skin.preview?.texture ? [{ id: skin.id, texture: skin.preview.texture, slim: skin.slim }] : [],
 	)
-}
-function apply() {
-	if (selected.value && account.value)
-		void run(
-			'skin_library_apply',
-			{ id: selected.value.id, account: account.value.uuid },
-			account.value.kind === 'microsoft'
-				? 'Скин проверен в профиле Minecraft'
-				: 'Локальный скин выбран',
-		)
-}
-function reset() {
-	if (account.value)
-		void run('skin_library_reset', { account: account.value.uuid }, 'Стандартный скин восстановлен')
-}
+	const current = profileSkin.value
+	return current
+		? [{ id: PROFILE_SKIN, texture: current.texture, slim: current.slim }, ...list]
+		: list
+})
+let generation = 0
+watch(wanted, async (list) => {
+	const turn = ++generation
+	const next: Record<string, string> = {}
+	for (const item of list) {
+		const cached = SkinThumbnails.cached(item.texture, item.slim)
+		if (cached) next[item.id] = cached
+	}
+	images.value = next
+	for (const item of list) {
+		if (next[item.id]) continue
+		try {
+			thumbnails ??= new SkinThumbnails()
+			const image = await thumbnails.render(item.texture, item.slim)
+			if (unmounted || turn !== generation) return
+			if (image) images.value = { ...images.value, [item.id]: image }
+		} catch {
+			// The card keeps the head image when WebGL is unavailable.
+		}
+		await new Promise((resolve) => setTimeout(resolve))
+		if (unmounted || turn !== generation) return
+	}
+})
+onMounted(load)
+onUnmounted(() => {
+	unmounted = true
+	thumbnails?.dispose()
+})
 </script>
+
 <template>
-	<section class="page skins-page">
-		<div class="skins-heading">
+	<section
+		class="skins-page"
+		:class="{ dragging }"
+		@dragover.prevent="dragging = true"
+		@dragleave="leaveDropZone"
+		@drop.prevent="dropFile"
+	>
+		<aside class="skin-current">
 			<h1>Выбор скина</h1>
-			<h2>⌃&nbsp; Сохраненные скины</h2>
-		</div>
-		<p v-if="error && !addOpen && !editOpen" role="alert" class="skin-page-error">{{ error }}</p>
-		<p v-if="message && !selected" role="status" class="skin-page-message">{{ message }}</p>
-		<div class="skin-layout">
-			<aside class="skin-list" aria-label="Сохранённые скины">
-				<label
-					class="skin-add-tile"
-					:aria-disabled="busy"
-					@dragover.prevent
-					@drop.prevent="dropSkin"
-					@click="prepareAdd"
-				>
-					<img src="/figma/55119.svg" width="25" height="25" alt="" />
-					<strong>Добавить скин</strong>
-					<small>Перетащите сюда</small>
-					<input
-						type="file"
-						accept="image/png"
-						aria-label="Добавить скин PNG"
-						:disabled="busy"
-						@change="upload"
+			<template v-if="shown">
+				<strong :title="shown.name">{{ shown.name }}</strong>
+				<div class="skin-current-model">
+					<SkinPreview
+						v-if="shown.texture"
+						:texture="shown.texture"
+						:slim="shown.slim"
+						:cape="shownCape"
+						:fit-padding="{ top: 0.04, right: 0.04, bottom: 0.14, left: 0.04 }"
+						:paused="reducedMotion || dialogOpen"
 					/>
-				</label>
-				<button
-					v-for="item in items"
-					:key="item.id"
-					class="skin-item"
-					:class="{ selected: selectedId === item.id }"
-					:aria-label="`Выбрать скин ${item.name}`"
-					:aria-pressed="selectedId === item.id"
-					@click="selectSkin(item)"
-				>
-					<img
-						v-if="thumbnails[item.id]"
-						class="skin-thumbnail"
-						:src="thumbnails[item.id]"
-						alt=""
-					/>
-					<img
-						v-else-if="item.preview?.head"
-						:src="item.preview.head"
-						width="42"
-						height="42"
-						alt=""
-					/><span
-						>{{ item.name }}<small>{{ item.slim ? 'Alex / Slim' : 'Steve / Classic' }}</small></span
-					><b v-if="item.active_for.includes(accountId)" title="Активный">●</b>
-				</button>
-			</aside>
-			<div class="skin-detail">
-				<strong v-if="selected" class="skin-selected-name">{{ selected.name }}</strong>
-				<SkinPreview
-					:texture="selected?.preview?.texture || null"
-					:slim="selected?.slim || false"
-					:reduced-motion="reducedMotion"
-					:width="183"
-					:height="260"
-				/>
-				<p v-if="selected" class="skin-detail-hint">⟷ Перетащите, чтобы повернуть</p>
-				<div v-if="selected" class="skin-controls">
-					<button class="button secondary skin-edit-button" :disabled="busy" @click="showEdit">
-						Изменить
+					<p v-else class="skin-current-empty">Текстура скина не найдена</p>
+				</div>
+				<div class="skin-current-actions">
+					<button v-if="selected" :disabled="!!busy" @click="editor?.edit(selected)">
+						<MenuIcon name="edit" :size="13" />Изменить
 					</button>
-				</div>
-			</div>
-			<div v-if="selected" class="skin-actions">
-				<h2>Применить скин</h2>
-				<p>{{ account?.nickname }} · Microsoft</p>
-				<p v-if="account?.kind === 'microsoft'">
-					Скин будет загружен в официальный профиль Minecraft. Результат проверяется после отправки.
-				</p>
-				<p v-else-if="account?.kind === 'offline'">
-					Выбор действует локально в лаунчере. Лицензионные серверы не меняются.
-				</p>
-				<p v-else-if="account?.kind === 'ely_by'">
-					Для смены скина Ely.by используйте кабинет провайдера.
-				</p>
-				<p v-else>Добавьте аккаунт, чтобы применить скин.</p>
-				<button
-					class="button primary"
-					:disabled="busy || !selected || !account || account.kind !== 'microsoft' || active"
-					@click="apply"
-				>
-					{{ busy ? 'Проверяем…' : active ? 'Активный скин' : 'Применить' }}</button
-				><button
-					class="button secondary"
-					:disabled="busy || !account || account.kind !== 'microsoft'"
-					@click="reset"
-				>
-					Восстановить стандартный
-				</button>
-				<button class="button secondary" :disabled="busy || !selected" @click="remove">
-					Удалить выбранный скин
-				</button>
-				<button class="button secondary" :disabled="busy || !selected" @click="promptRename">
-					Переименовать
-				</button>
-				<p v-if="message" role="status" aria-live="polite" class="skin-success">{{ message }}</p>
-				<details v-if="account && history.length" class="skin-history">
-					<summary>История скинов ({{ history.length }})</summary>
-					<ul>
-						<li v-for="entry in history" :key="entry.id">
-							<button
-								type="button"
-								:disabled="!entry.skin_id || !items.some((item) => item.id === entry.skin_id)"
-								:title="entry.skin_id ? 'Выбрать для повторного применения' : 'Стандартный скин'"
-								@click="selectedId = entry.skin_id || ''"
-							>
-								{{ entry.skin_name }}
-							</button>
-							<time :datetime="entry.applied_at">{{
-								new Date(entry.applied_at).toLocaleString('ru-RU')
-							}}</time>
-						</li>
-					</ul>
-				</details>
-			</div>
-		</div>
-		<dialog
-			ref="addDialog"
-			class="skin-dialog"
-			aria-labelledby="skin-add-title"
-			tabindex="-1"
-			@close="addOpen = false"
-		>
-			<header>
-				<h2 id="skin-add-title">Добавить скин</h2>
-				<button aria-label="Закрыть" @click="addDialog?.close()">
-					<img src="/figma/70ec6.svg" width="14" height="14" alt="" />
-				</button>
-			</header>
-			<div class="skin-dialog-body">
-				<SkinPreview
-					v-if="addOpen"
-					:texture="pendingTexture"
-					:slim="slim"
-					:reduced-motion="reducedMotion"
-				/>
-				<p class="skin-rotate-hint">
-					<img src="/figma/8e05e.svg" width="16" height="9" alt="" />Перетащите, чтобы повернуть
-				</p>
-				<div class="skin-dialog-fields">
-					<fieldset>
-						<legend>Стиль рук</legend>
-						<label><input v-model="slim" type="radio" :value="false" /> Стив</label>
-						<label><input v-model="slim" type="radio" :value="true" /> Алекс</label>
-					</fieldset>
-					<label
-						>Плащ<button disabled title="Загрузка плащей пока недоступна">
-							<span>×</span><span>НЕТ</span>
-						</button></label
-					>
-				</div>
-			</div>
-			<footer>
-				<button class="button secondary" @click="addDialog?.close()">
-					<img src="/figma/92af7.svg" width="13" height="13" alt="" />Отменить
-				</button>
-				<button
-					class="button primary"
-					:disabled="busy || !pendingTexture || !name.trim()"
-					@click="saveNew"
-				>
-					<img src="/figma/7989a.svg" width="15" height="15" alt="" />Сохранить скин
-				</button>
-			</footer>
-			<p v-if="error" role="alert" class="skin-error">{{ error }}</p>
-		</dialog>
-		<dialog
-			ref="editDialog"
-			class="skin-dialog"
-			aria-labelledby="skin-edit-title"
-			tabindex="-1"
-			@close="closeEdit"
-		>
-			<header>
-				<h2 id="skin-edit-title">Редактирование скина</h2>
-				<button aria-label="Закрыть" @click="editDialog?.close()">
-					<img src="/figma/70ec6.svg" width="14" height="14" alt="" />
-				</button>
-			</header>
-			<div class="skin-dialog-body">
-				<SkinPreview
-					v-if="editOpen"
-					:texture="editTexture || selected?.preview?.texture || null"
-					:slim="editSlim"
-					:reduced-motion="reducedMotion"
-				/>
-				<p class="skin-rotate-hint">
-					<img src="/figma/8e05e.svg" width="16" height="9" alt="" />Перетащите, чтобы повернуть
-				</p>
-				<div class="skin-dialog-fields">
-					<div class="skin-texture-field">
-						<span>Текстура</span>
-						<label class="skin-replace-button">
-							<img src="/figma/2e380.svg" width="10" height="13" alt="" />{{
-								editTexture ? 'Текстура выбрана' : 'Заменить текстуру'
+					<button v-else :disabled="!!busy" @click="importCurrent">
+						<MenuIcon name="download" :size="13" />В библиотеку
+					</button>
+					<Transition name="skin-apply">
+						<button v-if="!shown.active" class="primary" :disabled="!!busy" @click="apply">
+							<AppIcon v-if="busy === 'apply'" class="spinning" name="refresh" :size="13" />{{
+								busy === 'apply' ? 'Проверяем…' : 'Применить'
 							}}
+						</button>
+					</Transition>
+				</div>
+			</template>
+			<div v-else-if="loading || profileLoading" class="skin-current-skeleton" aria-hidden="true">
+				<i /><i />
+			</div>
+			<p v-else class="skin-current-empty">
+				Выберите скин справа или добавьте новый, чтобы увидеть его на модели.
+			</p>
+		</aside>
+
+		<div class="skin-library">
+			<button
+				class="skin-library-title"
+				:aria-expanded="expanded"
+				aria-controls="saved-skins"
+				@click="expanded = !expanded"
+			>
+				<svg width="14" height="9" viewBox="0 0 14 9" fill="none" aria-hidden="true">
+					<path
+						d="m1.5 7.5 5.5-6 5.5 6"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/></svg
+				>Сохраненные скины
+			</button>
+			<p v-if="error" class="skin-library-error" role="alert">
+				{{ error }}<button @click="load">Повторить</button>
+			</p>
+			<div id="saved-skins" class="skin-library-collapse" :class="{ expanded }">
+				<div :inert="!expanded">
+					<div class="skin-grid">
+						<label class="skin-add">
+							<img src="/figma/55119.svg" width="25" height="25" alt="" />
+							<strong>Добавить скин</strong>
+							<small>{{ dragging ? 'Отпустите файл' : 'Перетащите сюда' }}</small>
 							<input
 								type="file"
 								accept="image/png"
-								aria-label="Заменить текстуру скина PNG"
-								:disabled="busy"
-								@change="replaceTexture"
+								aria-label="Добавить скин PNG"
+								:disabled="!!busy"
+								@change="chooseFile"
 							/>
 						</label>
+						<template v-if="loading">
+							<i v-for="index in 3" :key="index" class="skin-card-loading" aria-hidden="true" />
+						</template>
+						<SkinCard
+							v-if="profileSkin"
+							name="Скин профиля"
+							:image="images[PROFILE_SKIN]"
+							:fallback="profileSkin.head"
+							:selected="!selected"
+							active
+							@select="selectedId = PROFILE_SKIN"
+						>
+							<button
+								title="Сохранить в библиотеку"
+								aria-label="Сохранить скин профиля в библиотеку"
+								:disabled="!!busy"
+								@click="importCurrent"
+							>
+								<MenuIcon name="download" :size="14" />
+							</button>
+						</SkinCard>
+						<SkinCard
+							v-for="skin in skins"
+							:key="skin.id"
+							:name="skin.name"
+							:image="images[skin.id]"
+							:fallback="skin.preview?.head"
+							:selected="selectedId === skin.id"
+							:active="isActive(skin)"
+							@select="selectedId = skin.id"
+						>
+							<button
+								title="Изменить"
+								:aria-label="`Изменить скин ${skin.name}`"
+								:disabled="!!busy"
+								@click="editor?.edit(skin)"
+							>
+								<MenuIcon name="edit" :size="14" /></button
+							><button
+								title="Удалить"
+								:aria-label="`Удалить скин ${skin.name}`"
+								:disabled="!!busy"
+								@click="askRemove(skin)"
+							>
+								<MenuIcon name="trash" :size="14" />
+							</button>
+						</SkinCard>
 					</div>
-					<fieldset>
-						<legend>Стиль рук</legend>
-						<label><input v-model="editSlim" type="radio" :value="false" /> Стив</label>
-						<label><input v-model="editSlim" type="radio" :value="true" /> Алекс</label>
-					</fieldset>
-					<label
-						>Плащ<button disabled title="Загрузка плащей пока недоступна">
-							<span>×</span><span>НЕТ</span>
-						</button></label
-					>
 				</div>
 			</div>
+
+			<section class="skin-profile" aria-label="Профиль Minecraft">
+				<div>
+					<h2>Профиль Minecraft</h2>
+					<p v-if="profileError" role="alert">{{ profileError }}</p>
+					<p v-else>
+						{{
+							profileLoading
+								? 'Проверяем скин и плащи профиля…'
+								: 'Скин отправляется в официальный профиль, результат проверяется после отправки.'
+						}}
+					</p>
+				</div>
+				<button :disabled="profileLoading || !!busy" @click="loadProfile(true)">
+					<AppIcon name="refresh" :class="{ spinning: profileLoading }" :size="14" />Обновить
+				</button>
+				<button :disabled="!!busy" @click="reset">
+					<MenuIcon name="restore" :size="14" />{{
+						busy === 'reset' ? 'Восстанавливаем…' : 'Стандартный скин'
+					}}
+				</button>
+			</section>
+			<details v-if="history.length" class="skin-history">
+				<summary>
+					История скинов<small>{{ history.length }}</small>
+				</summary>
+				<ul>
+					<li v-for="entry in history" :key="entry.id">
+						<button
+							:disabled="!skins.some((skin) => skin.id === entry.skin_id)"
+							:title="entry.skin_id ? 'Выбрать этот скин снова' : 'Стандартный скин'"
+							@click="selectedId = entry.skin_id || ''"
+						>
+							{{ entry.skin_name }}
+						</button>
+						<time :datetime="entry.applied_at">{{ dates.format(new Date(entry.applied_at)) }}</time>
+					</li>
+				</ul>
+			</details>
+		</div>
+
+		<SkinEditDialog
+			ref="editor"
+			:capes="profile?.capes || []"
+			:reduced-motion="reducedMotion"
+			:save="saveSkin"
+			@toggle="(open) => (dialogOpen = open)"
+		/>
+		<dialog ref="removeDialog" class="skin-remove" aria-labelledby="skin-remove-title">
+			<h2 id="skin-remove-title">Удалить скин?</h2>
+			<p>
+				«{{ removing?.name }}» исчезнет из библиотеки лаунчера. Скин в профиле Minecraft не
+				изменится.
+			</p>
 			<footer>
-				<button class="button secondary" @click="editDialog?.close()">
-					<img src="/figma/92af7.svg" width="13" height="13" alt="" />Отменить
-				</button>
-				<button class="button primary" :disabled="busy || !editName.trim()" @click="saveEdit">
-					<img src="/figma/7989a.svg" width="15" height="15" alt="" />Сохранить скин
-				</button>
+				<button class="button secondary" @click="removeDialog?.close()">Отменить</button>
+				<button class="button primary" @click="remove">Удалить</button>
 			</footer>
-			<p v-if="error" role="alert" class="skin-error">{{ error }}</p>
 		</dialog>
 	</section>
 </template>
+
 <style scoped>
 .skins-page {
 	position: relative;
-	padding: 28px 36px 48px;
-}
-.skin-page-error {
-	position: absolute;
-	left: 38px;
-	top: 65px;
-	z-index: 2;
-	margin: 0;
-	color: var(--figma-accent);
-	font-size: 12px;
-}
-.skin-page-message {
-	position: absolute;
-	left: 38px;
-	top: 65px;
-	margin: 0;
-	color: var(--figma-muted);
-	font-size: 12px;
-}
-.skins-heading {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	gap: 20px;
-	margin-bottom: 24px;
-}
-.skins-heading h1 {
-	font-size: 32px;
-	margin: 4px 0;
-}
-.skins-heading p {
-	color: var(--muted);
-}
-.eyebrow {
-	font-size: 11px;
-	letter-spacing: 0.16em;
-	color: #ff706c !important;
-}
-.skin-upload {
-	position: relative;
-	overflow: hidden;
-	white-space: nowrap;
-}
-.skin-upload input {
-	position: absolute;
-	inset: 0;
-	opacity: 0;
-	cursor: pointer;
-}
-.skin-layout {
 	display: grid;
-	grid-template-columns: minmax(180px, 230px) minmax(260px, 1fr) minmax(210px, 280px);
-	gap: 18px;
-	align-items: start;
+	grid-template-columns: 169px minmax(0, 1fr);
+	align-content: start;
+	gap: 0 28px;
+	min-height: 100%;
+	padding: 31px 25px 32px 24px;
 }
-.skin-list,
-.skin-actions {
-	background: var(--surface);
-	border: 1px solid var(--line);
-	border-radius: 18px;
-	padding: 14px;
+.skins-page h1 {
+	margin: 0 0 47px 14px;
+	font:
+		500 20px/26px var(--ui-font),
+		sans-serif;
 }
-.skin-list {
-	min-height: 340px;
-	max-height: 580px;
-	overflow: auto;
-}
-.skin-item {
+.skin-current {
+	position: sticky;
+	top: 31px;
 	display: flex;
+	flex-direction: column;
 	align-items: center;
-	gap: 12px;
-	width: 100%;
-	border: 1px solid transparent;
-	border-radius: 12px;
-	background: transparent;
-	padding: 8px;
-	text-align: left;
+	align-self: start;
 }
-.skin-item:hover,
-.skin-item.selected {
-	background: #a62d3930;
-	border-color: #e3475b55;
+.skin-current h1 {
+	align-self: flex-start;
 }
-.skin-item img {
-	image-rendering: pixelated;
-	border-radius: 6px;
-}
-.skin-item span {
-	min-width: 0;
+.skin-current > strong {
+	max-width: 165px;
+	padding: 7px 18px;
+	border-radius: calc(15px * var(--ui-round, 1));
+	background: var(--figma-control);
 	overflow: hidden;
+	font-size: calc(16px * var(--ui-text, 1));
+	font-weight: 400;
+	line-height: 22px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.skin-item small {
-	display: block;
-	color: var(--muted);
-	font-size: 11px;
+.skin-current-model {
+	width: 169px;
+	height: 290px;
+	margin-top: 8px;
 }
-.skin-item b {
-	margin-left: auto;
-	color: #ff645d;
+.skin-current-empty {
+	margin: 60px 8px;
+	color: var(--figma-muted);
+	font-size: calc(12px * var(--ui-text, 1));
+	line-height: 1.5;
+	text-align: center;
 }
-.skin-empty {
-	color: var(--muted);
-	padding: 12px;
+.skin-current-actions {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
 }
-.skin-detail {
+.skin-current-actions button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	min-height: 25px;
+	padding: 3px 12px;
+	border: 0;
+	border-radius: calc(9px * var(--ui-round, 1));
+	background: var(--figma-control);
+	color: var(--figma-text);
+	font:
+		400 calc(12px * var(--ui-text, 1)) var(--ui-font),
+		sans-serif;
+	cursor: pointer;
+	transition:
+		background-color var(--motion-base),
+		transform var(--motion-base);
+}
+.skin-current-actions button:hover:not(:disabled) {
+	background: var(--tone-raised);
+}
+.skin-current-actions button.primary {
+	min-width: 132px;
+	min-height: 32px;
+	border-radius: calc(11px * var(--ui-round, 1));
+	background: var(--figma-accent);
+	font-size: calc(14px * var(--ui-text, 1));
+	font-weight: 600;
+}
+.skin-current-actions button.primary:hover:not(:disabled) {
+	background: var(--tone-accent-hover);
+}
+.skin-current-actions button:active:not(:disabled) {
+	transform: scale(0.97);
+}
+.skins-page button:disabled {
+	cursor: not-allowed;
+	opacity: 0.6;
+}
+.skin-apply-enter-active,
+.skin-apply-leave-active {
+	transition:
+		opacity var(--motion-base),
+		transform var(--motion-slow) var(--ease-out-expo);
+}
+.skin-apply-enter-from,
+.skin-apply-leave-to {
+	opacity: 0;
+	transform: translateY(-8px) scale(0.96);
+}
+.skin-current-skeleton {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 26px;
+	animation: skeleton-pulse 2.7s ease-in-out infinite;
+}
+.skin-current-skeleton i {
+	width: 130px;
+	height: 36px;
+	border-radius: calc(15px * var(--ui-round, 1));
+	background: var(--figma-control);
+}
+.skin-current-skeleton i + i {
+	width: 104px;
+	height: 220px;
+	border-radius: calc(22px * var(--ui-round, 1));
+}
+.skin-library-title {
+	display: flex;
+	align-items: center;
+	gap: 13px;
+	margin: 0 0 20px 4px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--figma-accent);
+	font:
+		500 20px/26px var(--ui-font),
+		sans-serif;
+	cursor: pointer;
+}
+.skin-library-title svg {
+	transition: transform var(--motion-slow) var(--ease-out-expo);
+}
+.skin-library-title[aria-expanded='false'] svg {
+	transform: rotate(180deg);
+}
+/* Collapsible from Modrinth packages/ui: grid rows animate without measuring the content. */
+.skin-library-collapse {
+	display: grid;
+	grid-template-rows: 0fr;
+	transition: grid-template-rows calc(300ms * var(--ui-motion, 1)) var(--ease-out-expo);
+}
+.skin-library-collapse.expanded {
+	grid-template-rows: 1fr;
+}
+.skin-library-collapse > div {
+	min-height: 0;
+	overflow: hidden;
+}
+.skin-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+	gap: 14px;
+	padding: 2px;
+}
+.skin-add {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+	aspect-ratio: 136 / 176;
+	border: 1.5px dashed var(--figma-border);
+	border-radius: calc(22px * var(--ui-round, 1));
+	background: var(--figma-control);
+	font-size: calc(10px * var(--ui-text, 1));
+	cursor: pointer;
+	transition:
+		border-color var(--motion-base),
+		background-color var(--motion-base);
+}
+.skin-add:hover,
+.dragging .skin-add {
+	border-color: var(--figma-accent);
+	background: var(--tone-raised);
+}
+.skin-add:focus-within {
+	outline: 2px solid var(--figma-accent);
+	outline-offset: 2px;
+}
+.skin-add img {
+	margin-bottom: 12px;
+	transition: transform var(--motion-slow) var(--ease-spring);
+}
+.skin-add:hover img,
+.dragging .skin-add img {
+	transform: scale(1.18);
+}
+.skin-add strong {
+	font-weight: 500;
+}
+.skin-add small {
+	color: var(--figma-muted);
+	font-size: calc(8px * var(--ui-text, 1));
+}
+.skin-add input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+.skin-card-loading {
+	aspect-ratio: 136 / 176;
+	border-radius: calc(22px * var(--ui-round, 1));
+	background: var(--figma-control);
+	animation: skeleton-pulse 2.7s ease-in-out infinite;
+}
+.skin-library-error {
+	color: var(--tone-danger);
+	font-size: calc(12px * var(--ui-text, 1));
+}
+.skin-library-error button {
+	margin-left: 10px;
+	border: 0;
+	background: none;
+	color: var(--figma-text);
+	text-decoration: underline;
+	cursor: pointer;
+}
+.skin-profile {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 24px 2px 0;
+	padding: 13px 15px;
+	border-radius: calc(16px * var(--ui-round, 1));
+	background: var(--figma-control);
+}
+.skin-profile > div {
+	flex: 1;
 	min-width: 0;
 }
-.skin-controls {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	align-items: end;
-	margin-top: 14px;
+.skin-profile h2 {
+	margin: 0 0 3px;
+	font-size: calc(13px * var(--ui-text, 1));
+	font-weight: 500;
 }
-.skin-controls label {
-	flex: 1;
-	min-width: 160px;
-}
-.skin-actions {
-	display: grid;
-	gap: 12px;
-}
-.skin-actions h2 {
-	font-size: 18px;
+.skin-profile p {
 	margin: 0;
+	color: var(--figma-muted);
+	font-size: calc(10px * var(--ui-text, 1));
+	line-height: 1.4;
 }
-.skin-actions p {
-	color: var(--muted);
-	font-size: 12px;
-	line-height: 1.5;
+.skin-profile p[role='alert'] {
+	color: var(--tone-danger);
 }
-.skin-actions select,
-.skin-actions input,
-.skin-controls input {
-	width: 100%;
-	border: 1px solid var(--line);
-	border-radius: 9px;
-	background: var(--control);
-	color: var(--foreground);
-	padding: 9px;
-}
-.skin-model {
+.skin-profile button {
 	display: flex;
-	gap: 8px;
+	flex: none;
 	align-items: center;
+	gap: 7px;
+	height: 29px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: calc(10px * var(--ui-round, 1));
+	background: var(--figma-border);
+	color: var(--figma-text);
+	font:
+		400 calc(11px * var(--ui-text, 1)) var(--ui-font),
+		sans-serif;
+	cursor: pointer;
+	transition: background-color var(--motion-base);
 }
-.skin-model input {
-	width: auto;
-}
-.skin-import {
-	border-top: 1px solid var(--line);
-	margin-top: 8px;
-	padding-top: 12px;
-	display: grid;
-	gap: 10px;
-}
-.skin-success {
-	color: #9be5b0 !important;
+.skin-profile button:hover:not(:disabled) {
+	background: var(--tone-hover);
 }
 .skin-history {
-	font:
-		400 12px/1.4 Geologica,
-		sans-serif;
+	margin: 14px 2px 0;
 	color: var(--figma-muted);
+	font-size: calc(12px * var(--ui-text, 1));
 }
 .skin-history summary {
 	cursor: pointer;
+}
+.skin-history summary small {
+	margin-left: 7px;
+	opacity: 0.7;
 }
 .skin-history ul {
 	max-height: 144px;
@@ -731,13 +761,19 @@ function reset() {
 	display: flex;
 	justify-content: space-between;
 	gap: 8px;
-	padding: 4px 0;
+	padding: 4px 8px 4px 0;
 }
 .skin-history li button {
+	min-width: 0;
+	padding: 0;
 	border: 0;
-	background: transparent;
+	background: none;
+	overflow: hidden;
 	color: var(--figma-text);
+	font: inherit;
 	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	cursor: pointer;
 }
 .skin-history li button:disabled {
@@ -745,459 +781,47 @@ function reset() {
 	cursor: default;
 }
 .skin-history time {
-	white-space: nowrap;
+	flex: none;
 }
-.skin-error {
-	color: #ff8a88 !important;
-}
-@media (max-width: 1080px) {
-	.skin-layout {
-		grid-template-columns: 190px 1fr;
-	}
-	.skin-actions {
-		grid-column: 1/-1;
-	}
-}
-@media (max-width: 720px) {
-	.skins-page {
-		padding: 20px;
-	}
-	.skin-layout {
-		grid-template-columns: 1fr;
-	}
-	.skin-actions {
-		grid-column: auto;
-	}
-	.skin-list {
-		min-height: 0;
-		max-height: 180px;
-	}
-}
-.skins-page {
-	padding: 31px 25px 50px 38px;
-}
-.skins-heading {
-	justify-content: flex-start;
-	gap: 80px;
-	margin: 0 0 22px;
-}
-.skins-heading h1,
-.skins-heading h2 {
-	margin: 0;
-	font:
-		500 20px/26px Geologica,
-		sans-serif;
-}
-.skins-heading h2 {
-	color: var(--figma-accent);
-}
-.skin-layout {
-	display: grid;
-	grid-template-columns: 169px minmax(0, 1fr);
-	grid-template-rows: auto auto;
-	gap: 0 14px;
-}
-.skin-list {
-	grid-column: 2;
-	grid-row: 1;
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 136px));
-	grid-auto-rows: 176px;
-	gap: 14px;
-	align-content: start;
-	min-height: 0;
-	max-height: none;
-	padding: 0;
-	border: 0;
-	border-radius: 0;
-	background: transparent;
-	overflow: visible;
-}
-.skin-add-tile,
-.skin-item {
-	width: 136px;
-	height: 176px;
-	border: 1.5px solid var(--figma-border);
-	border-radius: 22px;
+.skin-remove {
+	width: min(380px, calc(100vw - 32px));
+	padding: 24px;
+	border: calc(1.5px * var(--ui-line, 1)) solid var(--figma-border);
+	border-radius: calc(24px * var(--ui-round, 1));
 	background: var(--figma-control);
 	color: var(--figma-text);
-	cursor: pointer;
 }
-.skin-add-tile {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 5px;
-	border-style: dashed;
-	font-size: 10px;
-}
-.skin-add-tile input {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	opacity: 0;
-	cursor: pointer;
-}
-.skin-add-tile:focus-within {
-	outline: 2px solid var(--figma-accent);
-	outline-offset: 2px;
-}
-.skin-add-tile img {
-	margin-bottom: 12px;
-}
-.skin-add-tile strong {
-	font-weight: 500;
-}
-.skin-add-tile small {
-	color: var(--figma-muted);
-	font-size: 9px;
-}
-.skin-item {
-	position: relative;
-	flex-direction: column;
-	justify-content: center;
-	gap: 0;
-	padding: 0;
-	text-align: center;
-	overflow: hidden;
-}
-.skin-item:hover,
-.skin-item:focus-visible {
-	background: var(--figma-control);
-	border-color: var(--figma-accent);
-}
-.skin-item.selected {
-	background: var(--figma-control);
-	border-color: var(--figma-border);
-}
-.skin-item img {
-	width: 120px;
-	height: 164px;
-	object-fit: contain;
-	image-rendering: pixelated;
-}
-.skin-item span {
-	position: absolute;
-	bottom: 0;
-	left: 0;
-	width: 100%;
-	padding: 6px;
-	background: var(--figma-control);
-	font-size: 11px;
-	opacity: 0;
-}
-.skin-item:hover span,
-.skin-item:focus-visible span {
-	opacity: 1;
-}
-.skin-item b {
-	position: absolute;
-	right: 9px;
-	top: 6px;
-	font-size: 12px;
-}
-.skin-detail {
-	position: relative;
-	grid-column: 1;
-	grid-row: 1;
-	width: 183px;
-	margin-left: -13px;
-}
-.skin-selected-name {
-	display: inline-block;
-	max-width: 170px;
-	margin: 28px 0 0 9px;
-	padding: 9px 19px;
-	border-radius: 15px;
-	background: var(--figma-control);
-	font:
-		400 16px Geologica,
-		sans-serif;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.skin-detail :deep(.skin-preview) {
-	width: 183px;
-	min-height: 260px;
-	height: 260px;
-	overflow: hidden;
-}
-.skin-detail :deep(.skin-preview canvas) {
-	max-width: none;
-	width: 183px;
-	height: 260px;
-	transform: translate(-32px, -16px) scale(0.88, 0.96);
-	transform-origin: top center;
-}
-.skin-detail :deep(.skin-preview p) {
-	font-size: 11px;
-	text-align: center;
-}
-.skin-detail-hint {
-	position: absolute;
-	top: 344px;
-	left: -10px;
-	margin: 0;
-	color: var(--figma-muted);
-	font-size: 9px;
-	white-space: nowrap;
-}
-.skin-controls {
-	justify-content: center;
-	margin: 0;
-}
-.skin-edit-button {
-	min-height: 24px;
-	padding: 2px 12px;
-	border: 0;
-	border-radius: 9px;
-	background: var(--figma-control);
-	font-size: 12px;
-}
-.skin-actions {
-	grid-column: 1 / -1;
-	grid-row: 2;
-	margin-top: 130px;
-	background: var(--figma-control);
-	border-color: var(--figma-border);
-}
-.skin-dialog {
-	width: min(500px, calc(100vw - 32px));
-	height: min(489px, calc(100vh - 32px));
-	max-width: none;
-	max-height: none;
-	padding: 0;
-	border: 1.5px solid var(--figma-border);
-	border-radius: 27px;
-	background: var(--figma-control);
-	color: var(--figma-text);
-	font-family: Geologica, sans-serif;
-	overflow: hidden;
-	outline: none;
-}
-.skin-dialog:focus {
-	box-shadow: none;
-}
-.skin-dialog::backdrop {
-	background: #000b;
-}
-.skin-dialog > header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	height: 92px;
-	padding: 0 31px;
-	border-bottom: 1.5px solid var(--figma-border);
-}
-.skin-dialog > header h2 {
-	margin: 0;
-	font-size: 20px;
+.skin-remove h2 {
+	margin: 0 0 10px;
+	font-size: calc(18px * var(--ui-text, 1));
 	font-weight: 600;
 }
-.skin-dialog > header button {
-	display: grid;
-	place-items: center;
-	padding: 0;
-	border: 0;
-	background: transparent;
-	color: var(--figma-text);
-	font:
-		30px/1 Inter,
-		sans-serif;
-	cursor: pointer;
-}
-.skin-dialog-body {
-	position: relative;
-	display: grid;
-	grid-template-columns: 218px minmax(0, 1fr);
-	gap: 0;
-	height: 315px;
-	padding: 26px 30px 0;
-}
-.skin-dialog-body :deep(.skin-preview) {
-	width: 180px;
-	height: 270px;
-	min-height: 0;
-	overflow: hidden;
-	transform: translateY(-16px);
-}
-.skin-dialog-body :deep(.skin-preview canvas) {
-	width: 180px;
-	height: 270px;
-	transform: translateY(-77px) scale(1.25, 0.9);
-}
-.skin-rotate-hint {
-	position: absolute;
-	display: flex;
-	align-items: center;
-	gap: 5px;
-	left: 39px;
-	top: 268px;
+.skin-remove p {
 	margin: 0;
 	color: var(--figma-muted);
-	font-size: 9px;
+	font-size: calc(12px * var(--ui-text, 1));
+	line-height: 1.5;
 }
-.skin-dialog-fields {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 13px;
-	font-size: 16px;
-	font-weight: 500;
-}
-.skin-dialog-fields > label {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 11px;
-}
-.skin-texture-field {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 11px;
-}
-.skin-replace-button {
-	position: relative;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 10px;
-	width: 154px;
-	padding: 9px 10px;
-	border-radius: 12px;
-	background: var(--figma-border);
-	color: var(--figma-text);
-	font-size: 10px;
-	cursor: pointer;
-}
-.skin-replace-button:focus-within {
-	outline: 2px solid var(--figma-accent);
-	outline-offset: 2px;
-}
-.skin-replace-button input {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	opacity: 0;
-	cursor: pointer;
-}
-.skin-dialog-fields input[type='file'],
-.skin-dialog-fields > label > button {
-	width: 154px;
-	font-size: 10px;
-}
-.skin-dialog-fields input[type='file']::file-selector-button,
-.skin-dialog-fields > label > button {
-	padding: 9px 10px;
-	border: 0;
-	border-radius: 12px;
-	background: var(--figma-border);
-	color: var(--figma-text);
-	font-family: Geologica, sans-serif;
-}
-.skin-dialog-fields input[type='text'] {
-	width: 190px;
-}
-.skin-dialog-fields fieldset {
-	display: flex;
-	gap: 16px;
-	margin: 0;
-	padding: 0;
-	border: 0;
-}
-.skin-dialog-fields legend {
-	margin-bottom: 10px;
-	font-size: 16px;
-}
-.skin-dialog-fields fieldset label {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-size: 10px;
-}
-.skin-dialog-fields input[type='radio'] {
-	width: 13px;
-	height: 13px;
-	margin: 0;
-	accent-color: var(--figma-accent);
-}
-.skin-dialog-fields > label:last-child button {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	width: 52px;
-	height: 84px;
-	gap: 0;
-}
-.skin-dialog-fields > label:last-child {
-	margin-top: 10px;
-}
-.skin-dialog-fields > label:last-child button span:first-child {
-	font-size: 20px;
-}
-.skin-dialog-fields > label:last-child button span:last-child {
-	font-size: 10px;
-}
-.skin-dialog > footer {
+.skin-remove footer {
 	display: flex;
 	justify-content: flex-end;
-	gap: 21px;
-	padding: 25px 31px 0;
-}
-.skin-dialog > footer .button {
-	display: flex;
-	align-items: center;
-	justify-content: center;
 	gap: 10px;
-	min-height: 31px;
-	border-radius: 10px;
-	font-size: 16px;
+	margin-top: 20px;
 }
-.skin-dialog > footer .secondary {
-	width: 123px;
+.spinning {
+	animation: spin 0.9s linear infinite;
 }
-.skin-dialog > footer .primary {
-	width: 175px;
-	background: var(--figma-accent);
-}
-.skin-dialog > .skin-error {
-	position: absolute;
-	left: 30px;
-	bottom: 5px;
-	font-size: 10px;
-}
-@media (max-width: 1080px) {
-	.skin-list {
-		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-	}
-	.skin-add-tile,
-	.skin-item {
-		width: 100%;
-	}
-}
-@media (max-width: 720px) {
-	.skin-layout {
+@media (max-width: 760px) {
+	.skins-page {
 		grid-template-columns: 1fr;
+		gap: 24px;
 	}
-	.skin-detail,
-	.skin-list,
-	.skin-actions {
-		grid-column: 1;
-		grid-row: auto;
+	.skin-current {
+		position: static;
+		align-self: stretch;
 	}
-	.skin-list {
-		max-height: none;
-	}
-	.skin-dialog-body {
-		grid-template-columns: 1fr;
-		overflow: auto;
+	.skins-page h1 {
+		margin-bottom: 16px;
 	}
 }
 </style>

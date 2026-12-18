@@ -35,3 +35,9 @@ test('presentational HTML stays readable while fenced HTML examples remain escap
 	assert.doesNotMatch(root.querySelector('p').textContent, /sup/)
 	assert.equal(root.querySelector('code').textContent.trim(), '<img onerror="bad()">')
 })
+
+test('author HTML comments are not shown as project text', () => {
+	const root = parsed('Intro\n\n<!-- This paragraph is load bearing -->\n\nSodium is fast.')
+	assert.equal(root.textContent.includes('load bearing'), false)
+	assert.equal(root.textContent.includes('Sodium is fast.'), true)
+})

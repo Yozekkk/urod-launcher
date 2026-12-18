@@ -30,6 +30,7 @@ export type Instance = {
 	memory_mb: number
 	window_width: number | null
 	window_height: number | null
+	fullscreen: boolean | null
 	java_path: string | null
 	directory: string
 	icon?: string | null
@@ -44,6 +45,7 @@ export type CreateInstance = {
 	memory_mb: number
 	window_width?: number | null
 	window_height?: number | null
+	fullscreen?: boolean | null
 	java_path: string | null
 }
 export type InstalledContent = {
@@ -61,6 +63,12 @@ export type InstalledContent = {
 	source_url: string | null
 }
 export type ContentKind = 'mod' | 'modpack' | 'resourcepack' | 'shader'
+export const contentKindNames: Record<string, string> = {
+	mod: 'Мод',
+	modpack: 'Модпак',
+	resourcepack: 'Набор ресурсов',
+	shader: 'Шейдер',
+}
 export type SearchRequest = {
 	query: string
 	kind: ContentKind
@@ -176,6 +184,17 @@ export type UpdatePlan = {
 	download_bytes: number
 }
 
+export type World = {
+	folder: string
+	name: string
+	last_played: number | null
+	size_bytes: number | null
+	icon: string | null
+	mode: 'survival' | 'creative' | 'adventure' | 'spectator' | null
+	hardcore: boolean
+	version: string | null
+}
+export type ProjectSummary = { id: string; slug: string; title: string; icon_url: string | null }
 export type JavaRuntime = { path: string; major: number; architecture: string }
 export const gameApi = {
 	javaRuntimes: () => invoke<JavaRuntime[]>('core_java_runtimes'),
@@ -207,6 +226,11 @@ export const gameApi = {
 	duplicate: (instanceId: string, name: string) =>
 		invoke<Instance>('core_duplicate_instance', { instanceId, name }),
 	content: (instanceId: string) => invoke<InstalledContent[]>('core_content', { instanceId }),
+	worlds: (instanceId: string) => invoke<World[]>('core_worlds', { instanceId }),
+	openWorld: (instanceId: string, folder: string) =>
+		invoke<void>('core_open_world', { instanceId, folder }),
+	projectSummaries: (projectIds: string[]) =>
+		invoke<ProjectSummary[]>('core_project_summaries', { projectIds }),
 	toggleContent: (contentId: string, enabled: boolean) =>
 		invoke<void>('core_toggle_content', { contentId, enabled }),
 	removeContent: (contentId: string) => invoke<void>('core_remove_content', { contentId }),

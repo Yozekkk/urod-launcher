@@ -1,6 +1,6 @@
 {
 	"name": "@urod/app-frontend",
-	"version": "2.2.5",
+	"version": "2.9.9",
 	"private": true,
 	"type": "module",
 	"scripts": {
@@ -19,12 +19,13 @@
 		"dompurify": "^3.5.0",
 		"lucide-vue-next": "^0.468.0",
 		"markdown-it": "^15.0.3",
-		"skinview3d": "3.4.2",
+		"three": "0.156.1",
 		"vue": "^3.5.30",
 		"vue-router": "^4.6.4"
 	},
 	"devDependencies": {
 		"@types/markdown-it": "^14.2.0",
+		"@types/three": "0.156.0",
 		"@vitejs/plugin-vue": "^6.0.3",
 		"eslint": "^9.39.4",
 		"eslint-plugin-vue": "^10.8.0",

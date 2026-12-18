@@ -22,6 +22,7 @@ async fn install_neoforge_21_1_250() {
 			memory_mb: 5120,
 			window_width: None,
 			window_height: None,
+			fullscreen: None,
 			java_path: None,
 		})
 		.await

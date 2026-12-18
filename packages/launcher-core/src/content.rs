@@ -1,14 +1,15 @@
 //! Public Modrinth metadata and dependency resolution use the upstream resolver.
 use crate::files::{Change, contained, safe_relative};
 use crate::{
-	ContentInstall, ContentUpdate, Engine, Error, InstalledContent, Operation, Result,
-	SearchRequest, SearchResult,
+	ContentInstall, ContentUpdate, Engine, Error, InstalledContent, Operation, ProjectSummary,
+	Result, SearchRequest, SearchResult,
 };
 use modrinth_content_management::{
 	ContentMetadataProvider, ContentType, ResolutionPreferences, ResolveContentRequest, Version,
 };
 use serde_json::Value;
 const API: &str = "https://api.modrinth.com/v2";
+const MAX_PROJECTS_PER_REQUEST: usize = 100;
 #[derive(Clone)]
 struct Provider {
 	downloads: crate::DownloadManager,
@@ -136,6 +137,24 @@ impl Engine {
 		identifier(id)?;
 		self.read_json(&format!("{API}/project/{id}"), "project")
 			.await
+	}
+	/// Titles and icons of many projects in a few requests instead of one request per project.
+	pub async fn project_summaries(&self, ids: &[String]) -> Result<Vec<ProjectSummary>> {
+		for id in ids {
+			identifier(id)?;
+		}
+		let mut projects = Vec::with_capacity(ids.len());
+		for chunk in ids.chunks(MAX_PROJECTS_PER_REQUEST) {
+			let mut url = reqwest::Url::parse(&format!("{API}/projects"))
+				.map_err(|_| Error::Invalid("invalid API URL".into()))?;
+			url.query_pairs_mut()
+				.append_pair("ids", &serde_json::to_string(chunk)?);
+			projects.extend(
+				self.read_json::<Vec<ProjectSummary>>(url.as_str(), "projects")
+					.await?,
+			);
+		}
+		Ok(projects)
 	}
 	pub async fn versions(
 		&self,

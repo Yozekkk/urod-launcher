@@ -92,8 +92,6 @@ defineExpose({ open })
 		<button class="modal-close icon-button" aria-label="Закрыть вход Ely.by" @click="close">
 			<AppIcon name="close" />
 		</button>
-		<div class="modal-symbol"><AppIcon name="shield" :size="28" /></div>
-		<p class="eyebrow">ТВОЙ ПРОФИЛЬ ELY.BY</p>
 		<h2 id="ely-login-title">Войти в Ely.by</h2>
 		<p class="modal-intro">
 			Подключи свой игровой аккаунт и скин.<br />Данные проверяет официальный сервис Ely.by.

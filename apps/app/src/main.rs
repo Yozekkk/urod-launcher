@@ -13,6 +13,8 @@ mod news;
 mod settings_commands;
 mod skin_commands;
 mod skin_library;
+mod skin_profile;
+mod skin_texture;
 mod skins;
 mod storage;
 
@@ -510,7 +512,11 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 	#[cfg(debug_assertions)]
 	let builder = builder.invoke_handler(tauri::generate_handler![
 		gallery::gallery_list,
-		gallery::gallery_image,
+		gallery::gallery_thumbnail,
+		gallery::gallery_read,
+		gallery::gallery_save,
+		gallery::gallery_export,
+		gallery::gallery_copy,
 		gallery::gallery_open,
 		news::news_feed,
 		news::news_open,
@@ -522,6 +528,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		account_commands::remove_account,
 		account_commands::refresh_account,
 		settings_commands::save_settings,
+		settings_commands::system_memory_budget,
 		settings_commands::save_customization,
 		skin_commands::skin,
 		skin_commands::skin_access,
@@ -533,6 +540,8 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		skin_commands::skin_library_remove,
 		skin_commands::skin_library_apply,
 		skin_commands::skin_library_reset,
+		skin_commands::skin_import_current,
+		skin_commands::skin_profile,
 		urodgame_status,
 		restart_launcher,
 		open_debug_console,
@@ -571,6 +580,9 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		core_commands::core_loader_versions,
 		core_commands::core_categories,
 		core_commands::core_open_folder,
+		core_commands::core_worlds,
+		core_commands::core_open_world,
+		core_commands::core_project_summaries,
 		core_commands::core_open_backup_folder,
 		core_commands::pick_instance_icon,
 		core_commands::core_java_runtimes,
@@ -595,7 +607,11 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 	#[cfg(not(debug_assertions))]
 	let builder = builder.invoke_handler(tauri::generate_handler![
 		gallery::gallery_list,
-		gallery::gallery_image,
+		gallery::gallery_thumbnail,
+		gallery::gallery_read,
+		gallery::gallery_save,
+		gallery::gallery_export,
+		gallery::gallery_copy,
 		gallery::gallery_open,
 		news::news_feed,
 		news::news_open,
@@ -607,6 +623,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		account_commands::remove_account,
 		account_commands::refresh_account,
 		settings_commands::save_settings,
+		settings_commands::system_memory_budget,
 		settings_commands::save_customization,
 		skin_commands::skin,
 		skin_commands::skin_access,
@@ -618,6 +635,8 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		skin_commands::skin_library_remove,
 		skin_commands::skin_library_apply,
 		skin_commands::skin_library_reset,
+		skin_commands::skin_import_current,
+		skin_commands::skin_profile,
 		urodgame_status,
 		restart_launcher,
 		open_debug_console,
@@ -656,6 +675,9 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		core_commands::core_loader_versions,
 		core_commands::core_categories,
 		core_commands::core_open_folder,
+		core_commands::core_worlds,
+		core_commands::core_open_world,
+		core_commands::core_project_summaries,
 		core_commands::core_open_backup_folder,
 		core_commands::pick_instance_icon,
 		core_commands::core_java_runtimes,

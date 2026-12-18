@@ -1,201 +1,203 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { invoke } from '../ipc-diagnostics.ts'
-type Shot = {
-	instance_id: string
-	instance_name: string
-	name: string
-	created: number
-	modified: number
-}
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { displayError } from '../game-api'
+import { listShots, shotId, type Shot } from '../gallery/api'
+import { useThumbnails } from '../gallery/thumbnails'
+import { usePageLoading } from '../loading-bar'
+import AppIcon from './AppIcon.vue'
+import GalleryCard from './gallery/GalleryCard.vue'
+import ScreenshotViewer from './gallery/ScreenshotViewer.vue'
+import SelectMenu from './ui/SelectMenu.vue'
+
+const POLL_MS = 2000
+const PAGE = 60
 const shots = ref<Shot[]>([]),
 	sort = ref<'newest' | 'oldest'>('newest'),
+	instance = ref(''),
+	ready = ref(false),
 	error = ref(''),
-	selected = ref<Shot | null>(null)
-const thumbnails = ref<Record<string, string>>({}),
-	full = ref(''),
-	count = ref(30)
-const dialog = ref<HTMLDialogElement | null>(null)
-const key = (s: Shot) => `${s.instance_id}/${s.name}/${s.modified}`
+	count = ref(PAGE)
+const viewer = ref<InstanceType<typeof ScreenshotViewer> | null>(null)
+const thumbnails = useThumbnails()
+const sorts = [
+	{ value: 'newest', label: 'Сначала новые' },
+	{ value: 'oldest', label: 'Сначала старые' },
+] as const
+// Only instances that have screenshots are offered.
+const instances = computed(() => [
+	{ value: '', label: 'Все' },
+	...new Map(
+		shots.value.map((s) => [s.instance_id, { value: s.instance_id, label: s.instance_name }]),
+	).values(),
+])
+// The last screenshot of the chosen instance may be deleted.
+watch(instances, (list) => {
+	if (!list.some((item) => item.value === instance.value)) instance.value = ''
+})
+usePageLoading(computed(() => !ready.value))
 // Adapted from Modrinth screenshots-page (Rinth, Inc., GPL-3.0-only).
-const filtered = computed(() =>
-	[...shots.value].sort((a, b) => {
-		const difference = a.created - b.created
-		return sort.value === 'oldest' ? difference : -difference
-	}),
-)
+const filtered = computed(() => {
+	// The backend already sends the newest first.
+	const list = shots.value.filter((s) => !instance.value || s.instance_id === instance.value)
+	return sort.value === 'oldest' ? list.reverse() : list
+})
 const visible = computed(() => filtered.value.slice(0, count.value))
+watch([instance, sort], () => (count.value = PAGE))
+
 let timer: ReturnType<typeof setTimeout> | undefined,
 	stopped = false,
-	loading = false
+	loading = false,
+	again = false,
+	revision: string | null = null
+/** New and deleted files are noticed by a cheap listing of the folders while the page is seen. */
 async function refresh() {
-	if (loading || stopped) return
+	if (stopped) return
+	if (loading) {
+		again = true
+		return
+	}
 	loading = true
+	clearTimeout(timer)
 	try {
-		shots.value = await invoke<Shot[]>('gallery_list')
-		const keys = new Set(shots.value.map(key))
-		for (const k of Object.keys(thumbnails.value)) if (!keys.has(k)) delete thumbnails.value[k]
-		await loadThumbnails()
+		const result = await listShots(revision)
+		revision = result.revision
+		if (result.screenshots) shots.value = result.screenshots
 		error.value = ''
 	} catch (e) {
-		error.value = String(e)
+		error.value = displayError(e)
 	} finally {
+		ready.value = true
 		loading = false
-		if (!stopped) timer = setTimeout(refresh, 5000)
+		if (again) {
+			again = false
+			void refresh()
+		} else if (!stopped && !document.hidden) timer = setTimeout(refresh, POLL_MS)
 	}
 }
-async function loadThumbnails() {
-	for (const s of visible.value) {
-		if (stopped) return
-		if (!thumbnails.value[key(s)]) {
-			try {
-				thumbnails.value[key(s)] = await invoke<string>('gallery_image', {
-					instanceId: s.instance_id,
-					name: s.name,
-					thumbnail: true,
-				})
-			} catch {
-				/* A screenshot may still be written; the next scan retries it. */
-			}
-		}
-	}
+function visibilityChanged() {
+	if (document.hidden) clearTimeout(timer)
+	else void refresh()
 }
-async function show(s: Shot) {
-	selected.value = s
-	full.value = ''
-	dialog.value?.showModal()
-	try {
-		const value = await invoke<string>('gallery_image', {
-			instanceId: s.instance_id,
-			name: s.name,
-			thumbnail: false,
-		})
-		if (selected.value === s) full.value = value
-	} catch (e) {
-		error.value = String(e)
-	}
-}
-async function open(folder: boolean) {
-	const s = selected.value
-	if (!s) return
-	try {
-		await invoke('gallery_open', { instanceId: s.instance_id, name: s.name, folder })
-	} catch (e) {
-		error.value = String(e)
-	}
-}
-function date(s: Shot) {
-	return new Date(s.created * 1000).toLocaleString()
-}
-function changeFilter() {
-	count.value = 30
-	void loadThumbnails()
-}
-function showMore() {
-	count.value += 30
-	void loadThumbnails()
-}
-function closePreview() {
-	selected.value = null
-	full.value = ''
-}
-onMounted(refresh)
+const dates = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' })
+const date = (s: Shot) => dates.format(new Date(s.created))
+
+/** The next cards are added shortly before the end of the page is reached. */
+const end = ref<HTMLElement | null>(null)
+let observer: IntersectionObserver | undefined
+watch(end, (element) => {
+	observer?.disconnect()
+	if (!element) return
+	observer = new IntersectionObserver(
+		(entries) => {
+			if (entries[entries.length - 1].isIntersecting) count.value += PAGE
+		},
+		{ root: element.closest('.main-area'), rootMargin: '600px 0px' },
+	)
+	observer.observe(element)
+})
+onMounted(() => {
+	void refresh()
+	document.addEventListener('visibilitychange', visibilityChanged)
+	window.addEventListener('focus', refresh)
+})
 onUnmounted(() => {
 	stopped = true
 	clearTimeout(timer)
+	observer?.disconnect()
+	thumbnails.stop()
+	document.removeEventListener('visibilitychange', visibilityChanged)
+	window.removeEventListener('focus', refresh)
 })
 </script>
 <template>
-	<section class="page screenshot-gallery">
-		<div class="gallery-heading">
+	<section class="gallery">
+		<header>
 			<h1>Галерея</h1>
-			<label
-				>Сортировка<select v-model="sort" @change="changeFilter">
-					<option value="newest">Сначала новые</option>
-					<option value="oldest">Сначала старые</option>
-				</select></label
-			>
+			<span>Сборка</span>
+			<SelectMenu v-model="instance" label="Сборка" :options="instances" />
+			<span>Сортировка</span>
+			<SelectMenu v-model="sort" label="Сортировка" :options="sorts" />
+		</header>
+		<p v-if="error" class="gallery-error" role="alert">{{ error }}</p>
+		<div v-if="!ready" class="gallery-grid" role="status" aria-label="Ищем скриншоты">
+			<i v-for="index in 6" :key="index" class="gallery-loading" />
 		</div>
-		<p v-if="error" role="alert">{{ error }}</p>
-		<p v-if="!shots.length">Скриншотов пока нет. Сделайте снимок в Minecraft клавишей F2.</p>
-		<div class="screenshot-grid">
-			<button v-for="s in visible" :key="key(s)" class="screenshot-card" @click="show(s)">
-				<img
-					v-if="thumbnails[key(s)]"
-					:src="thumbnails[key(s)]"
-					:alt="s.name"
-					loading="lazy"
-				/><span>{{ s.instance_name }}</span
-				><small>{{ date(s) }}</small>
-			</button>
+		<div v-else-if="!filtered.length && !error" class="empty-state compact-empty">
+			<AppIcon name="image" :size="35" />
+			<h2>Скриншотов пока нет</h2>
+			<p>Сделайте снимок в Minecraft клавишей F2, и он появится здесь.</p>
 		</div>
-		<button v-if="visible.length < filtered.length" @click="showMore">Показать ещё</button>
-		<dialog ref="dialog" class="modal screenshot-preview" @close="closePreview">
-			<button aria-label="Закрыть изображение" @click="dialog?.close()">Закрыть</button>
-			<h2>{{ selected?.instance_name }}</h2>
-			<p>{{ selected?.name }}</p>
-			<img v-if="full" :src="full" :alt="selected?.name" />
-			<p v-else>Загрузка…</p>
-			<button @click="open(false)">Открыть файл</button
-			><button @click="open(true)">Показать в папке</button>
-		</dialog>
+		<TransitionGroup v-else name="gallery-item" tag="div" class="gallery-grid">
+			<GalleryCard
+				v-for="s in visible"
+				:key="shotId(s)"
+				:shot="s"
+				:date="date(s)"
+				:source="thumbnails.source(s)"
+				:failed="thumbnails.failed(s)"
+				@near="$event ? thumbnails.enter(s) : thumbnails.leave(s)"
+				@open="viewer?.open(s)"
+			/>
+		</TransitionGroup>
+		<!-- A new element for every page: an observer reports only changes. -->
+		<i v-if="visible.length < filtered.length" :key="count" ref="end" class="gallery-end" />
+		<ScreenshotViewer ref="viewer" :shots="filtered" :date="date" @changed="refresh" />
 	</section>
 </template>
+
 <style scoped>
-.gallery-heading {
+.gallery {
+	padding: 26px 30px 32px 38px;
+}
+.gallery > header {
 	display: flex;
-	align-items: center;
-	gap: 24px;
 	flex-wrap: wrap;
-	margin-bottom: 24px;
-}
-.gallery-heading h1 {
-	margin: 0;
-}
-.gallery-heading label {
-	display: flex;
 	align-items: center;
-	gap: 12px;
+	gap: 10px 16px;
+	margin-bottom: 22px;
+	color: var(--figma-muted);
+	font-size: calc(15px * var(--ui-text, 1));
 }
-.gallery-heading span,
-small {
-	color: var(--text-secondary, #999);
+.gallery h1 {
+	flex: 1;
+	margin: 0;
+	color: var(--figma-text);
+	font-size: calc(20px * var(--ui-text, 1));
+	font-weight: 500;
 }
-.screenshot-grid {
+.gallery > header :deep(.select-trigger) {
+	min-width: 152px;
+	height: 38px;
+	padding: 0 14px;
+	justify-content: space-between;
+	border-radius: calc(14px * var(--ui-round, 1));
+	color: var(--figma-text);
+	font-size: calc(14px * var(--ui-text, 1));
+}
+.gallery-grid {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 	gap: 14px;
 }
-.screenshot-card {
-	display: flex;
-	flex-direction: column;
-	text-align: left;
-	gap: 8px;
-	border-radius: 18px;
-	background: #222;
-	padding: 12px;
-	overflow: hidden;
-}
-.screenshot-card img {
-	width: 100%;
-	aspect-ratio: 16/9;
-	object-fit: cover;
-	border-radius: 12px;
-}
-.screenshot-preview {
-	max-width: 90vw;
-	width: 1000px;
-}
-.screenshot-preview img {
+.gallery-loading {
 	display: block;
-	max-width: 100%;
-	max-height: 65vh;
-	margin: auto;
-	object-fit: contain;
+	width: 100%;
+	height: 100%;
+	min-height: 120px;
+	border-radius: calc(22px * var(--ui-round, 1));
+	background: var(--figma-control);
+	animation: skeleton-pulse 2.7s ease-in-out infinite;
 }
-@media (max-width: 1000px) {
-	.screenshot-grid {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
+.gallery-end {
+	display: block;
+	height: 1px;
+}
+.gallery-item-enter-from {
+	opacity: 0;
+	transform: scale(0.94);
+}
+.gallery-error {
+	color: var(--tone-danger);
+	font-size: calc(13px * var(--ui-text, 1));
 }
 </style>

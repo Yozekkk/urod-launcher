@@ -37,6 +37,8 @@ pub struct Settings {
 	pub window_width: Option<u32>,
 	#[serde(default)]
 	pub window_height: Option<u32>,
+	#[serde(default)]
+	pub fullscreen: Option<bool>,
 	pub java_path: String,
 	#[serde(default)]
 	pub java_paths: std::collections::BTreeMap<u32, String>,
@@ -55,10 +57,13 @@ impl Default for Settings {
 			animations: true,
 			blur: true,
 			reduced_motion: false,
-			memory_mb: 4096,
+			memory_mb: urod_launcher_core::resources::memory_budget()
+				.maximum_mb
+				.min(4096),
 			download_parallelism: default_download_parallelism(),
 			window_width: None,
 			window_height: None,
+			fullscreen: None,
 			java_path: String::new(),
 			java_paths: std::collections::BTreeMap::new(),
 			game_directory: String::new(),
@@ -329,7 +334,8 @@ impl Store {
 		if !["stable", "beta"].contains(&settings.release_channel.as_str())
 			|| settings.locale != "ru"
 			|| !["dark", "oled"].contains(&settings.theme.as_str())
-			|| !(512..=32768).contains(&settings.memory_mb)
+			|| !(512..=urod_launcher_core::resources::memory_budget().maximum_mb)
+				.contains(&settings.memory_mb)
 			|| !(1..=10).contains(&settings.download_parallelism)
 			|| dimensions_invalid
 			|| settings.java_path.len() > 4096
@@ -858,6 +864,7 @@ mod tests {
 		let mut settings = Settings {
 			window_width: Some(1280),
 			window_height: Some(720),
+			fullscreen: Some(true),
 			..Settings::default()
 		};
 		store
@@ -869,6 +876,7 @@ mod tests {
 			(saved.window_width, saved.window_height),
 			(Some(1280), Some(720))
 		);
+		assert_eq!(saved.fullscreen, Some(true));
 		settings.window_height = None;
 		assert!(store.settings(settings.clone()).await.is_err());
 		settings.window_height = Some(100);

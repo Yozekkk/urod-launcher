@@ -149,6 +149,7 @@ impl Engine {
 				memory_mb: manifest.memory.recommended_mb,
 				window_width: None,
 				window_height: None,
+				fullscreen: None,
 				java_path: None,
 			})
 			.await?;

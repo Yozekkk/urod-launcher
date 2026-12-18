@@ -1,5 +1,20 @@
 # Figma → UrodLauncher
 
+> **December 2026 redesign.** The table below keeps the node list and the October measurements. Current owners:
+>
+> | Node | Owner |
+> | --- | --- |
+> | Shared header and rail | `components/shell/*`, `shell.css` |
+> | `3:1152` | `LibraryPage.vue`, `components/library/*` |
+> | `3:713` | `LibraryPage.vue`, `App.vue` (log) |
+> | `3:888` | `ContentPage.vue`, `components/catalog/*` |
+> | `3:1094` | `GalleryPage.vue` |
+> | `3:1012`, `3:1259`, `3:1297` | `SkinsPage.vue`, `components/skins/*` |
+> | `3:104`, `3:162`, `3:199`, `3:236`, `3:280` | `FigmaGlobalSettings.vue`, `components/settings/*` |
+> | `3:11`, `3:422`, `3:463`, `3:530` | `InstanceDialogs.vue` |
+>
+> `3:47`, `3:339`, `3:367`, `3:402`, `3:588`, `3:629` and `3:648` describe synchronization, Java arguments, environment and launch commands. The engine has none of these, so the screens are not shown. Text that Figma sets at 6–8 px is raised to 9–14 px.
+
 Source: [owner's Figma file](https://www.figma.com/design/nxRBVO5kqVue97M5fgKDvZ/Untitled?node-id=0-1), page `0:1`. Inspected on 2026-10-17–18 with the connected Figma MCP server. The complete page metadata is saved as `figma-reference/page-0-1-metadata.xml`.
 
 The page metadata lists 23 top-level frames: 16 settings windows at 837×470, five 1280×720 application screens, and two 500×489 skin dialogs. Six top-level rounded rectangles named `image 280`–`image 285` are separate canvas references, not complete application screens. Frame geometry below comes from `get_metadata`; exact styles are recorded only where `get_design_context` succeeded.

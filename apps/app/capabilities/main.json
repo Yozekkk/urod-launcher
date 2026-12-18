@@ -6,6 +6,12 @@
 	],
 	"permissions": [
 		"core:default",
+		"core:window:allow-minimize",
+		"core:window:allow-toggle-maximize",
+		"core:window:allow-close",
+		"core:window:allow-start-dragging",
+		"core:window:allow-internal-toggle-maximize",
+		"core:webview:allow-set-webview-zoom",
 		"clipboard-manager:allow-write-text",
 		"autostart:allow-is-enabled",
 		"autostart:allow-enable",

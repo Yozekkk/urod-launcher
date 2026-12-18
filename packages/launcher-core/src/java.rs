@@ -806,6 +806,7 @@ mod tests {
 				memory_mb: 2048,
 				window_width: None,
 				window_height: None,
+				fullscreen: None,
 				java_path: None,
 			})
 			.await
@@ -1067,6 +1068,7 @@ mod live_pipeline_tests {
 					memory_mb: 2048,
 					window_width: None,
 					window_height: None,
+					fullscreen: None,
 					java_path: None,
 				})
 				.await
