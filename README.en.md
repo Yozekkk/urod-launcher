@@ -7,15 +7,37 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-c12926" alt="GPL-3.0-only"></a>
   <a href="https://youtu.be/nso4jCQ3geQ"><img src="https://img.shields.io/badge/YouTube-2.9.9_promo-c12926?logo=youtube&logoColor=white" alt="2.9.9 promo on YouTube"></a>
 </p>
-<p align="center"><a href="README.md">Русский</a> · <a href="docs/RELEASE_NOTES_2.9.9.md">What's new in 2.9.9</a> · <a href="docs/README.md">Documentation</a> · <a href="https://github.com/Yozekkk/urod-launcher/issues">Report an issue</a></p>
+<p align="center"><a href="README.md">Русский</a> · <a href="docs/RELEASE_NOTES_3.0.0.md">What's new in 3.0.0</a> · <a href="docs/README.md">Documentation</a> · <a href="https://github.com/Yozekkk/urod-launcher/issues">Report an issue</a></p>
 
 UrodLauncher is the open-source Minecraft launcher of Gorod Urodov, built with Rust, Tauri 2 and Vue 3. It creates and runs Vanilla, Fabric, Forge, NeoForge and Quilt instances, installs mods, modpacks, resource packs and shaders from Modrinth, keeps your in-game screenshots in a gallery with a built-in editor and shows the game log right in the window.
 
 <p align="center"><a href="docs/screenshots/2.9.9/library.png"><img src="docs/screenshots/2.9.9/library.png" alt="UrodLauncher 2.9.9 instance library" width="1000"></a></p>
 
+## UrodLauncher 3.0.0
+
+The new version in this branch: a New Year look, performance modes, a Microsoft sign-in fix and news without Telegram. The full list is in the [release notes](docs/RELEASE_NOTES_3.0.0.md) and [CHANGELOG](CHANGELOG.md).
+
+- **New Year look.** Winter colours, falling snow and a sleigh every two to three minutes. Pick it in the customization list next to the other looks.
+- **Snowballs and a snowman.** Roll a snowball with the mouse, throw it or break it. Balls stick together, and three stacked balls become a snowman.
+- **Performance modes.** Minimal turns effects off, Standard keeps the usual transitions, High adds spring animations.
+- **Microsoft sign-in.** Fixed saving the sign-in on Windows; error messages name the cause.
+- **News without Telegram.** The feed loads from `gorodurodov.ru`, with the public Telegram page as a fallback.
+- **Less memory.** A minimized window stops drawing its page, and gallery previews take less space.
+- **Customization.** Looks are shown as a described list with the current one marked.
+
+### 3.0.0 files for Windows
+
+| File | Purpose |
+| --- | --- |
+| `UrodLauncher-Setup-3.0.0.exe` | Per-user NSIS installer with a Start Menu shortcut and the `urodlauncher` command. |
+| `UrodLauncher-3.0.0-x64.msi` | All-users MSI installer; requires administrator rights. |
+| `UrodLauncher-3.0.0.exe` | Standalone launcher, no installation. |
+
+The [Windows build](docs/WINDOWS-BUILD.md) of this branch produces these files. The downloads below belong to the 2.9.9 release.
+
 ## UrodLauncher 2.9.9 Pre-Release
 
-The biggest update so far: a completely new interface, a reworked content section and a screenshot gallery with an editor. See the [release notes](docs/RELEASE_NOTES_2.9.9.md) and [CHANGELOG](CHANGELOG.md).
+The previous version and the biggest interface update: a completely new interface, a reworked content section and a screenshot gallery with an editor. See the [release notes](docs/RELEASE_NOTES_2.9.9.md) and [CHANGELOG](CHANGELOG.md).
 
 - **New interface.** Frameless window with its own controls, navigation history, an account switcher and a sidebar listing your instances with icons and running state.
 - **Content section.** Mods, Modpacks, Resource packs and Shaders tabs; search filtered by instance, version, loader and category; a project page with compatibility and versions.
@@ -27,7 +49,7 @@ The biggest update so far: a completely new interface, a reworked content sectio
 - **Skins.** Animated 3D model with capes, Steve/Alex detection and a saved skin library.
 - **Fixes and optimisations.** Appearance settings apply on every screen again, Modrinth project icons load in one batch, unimplemented controls were removed instead of shown disabled, and mod descriptions no longer display authors' HTML comments.
 
-## Download
+## Download 2.9.9
 
 For Windows 10 and 11 x64 we recommend **[UrodLauncher-Setup-2.9.9.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v2.9.9-pre-release/UrodLauncher-Setup-2.9.9.exe)**.
 
@@ -88,15 +110,16 @@ Every screenshot was taken in the installed 2.9.9 build on Windows.
 - **Modrinth.** Search mods, modpacks, resource packs and shaders matched to your game version and loader, installed with required dependencies.
 - **Java and memory.** Detects installed Java, custom paths, a memory limit based on your RAM, window size and fullscreen per instance.
 - **Accounts.** Microsoft, Ely.by and offline profiles, playtime statistics and launch history.
-- **News.** The Gorod Urodov Telegram feed next to your library.
+- **News.** The Gorod Urodov Telegram feed next to your library, available without Telegram too.
+- **Appearance.** Themes, colours, font and scale, ready-made looks including a New Year one, and three performance modes.
 - **Diagnostics.** A separate Debug Console window, `urodlauncher fixer` with a JSON report and `urodlauncher logs` in the terminal. Tokens and personal paths are kept out of reports.
 
 ## Known limitations
 
-- Microsoft sign-in, token refresh, licensed launch and skin changes on Minecraft services were not tested for this release.
-- A full elevated MSI installation was not tested; its metadata and version were checked.
+- Microsoft sign-in was tested with a real account in a local build with this fix. Licensed launch and skin changes on Minecraft services were not tested separately.
+- Installing the 3.0.0 NSIS and MSI packages was not tested. The metadata and version of the 2.9.9 MSI were checked.
 - Packages are not Authenticode-signed; self-update stays disabled until project keys exist.
-- No Linux builds are published for 2.9.9.
+- No Linux builds are published for 2.9.9, and 3.0.0 packages for Linux were not tested.
 
 ## For developers
 

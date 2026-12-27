@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.0.0 — New Year look, performance modes and sign-in fix
+
+- New Year look: winter colours over the dark or light theme, falling snow and a sleigh with a reindeer every two to three minutes. It is an item of the look list in the customization and keeps the other settings.
+- Snowballs: drag on an empty place to roll a crumpled ball, then drop, throw or click it. Balls stick on top of or beside each other; three stacked balls become a snowman that melts after about ten minutes. Snow never takes clicks from controls or text and stops while the window is not focused.
+- Performance section in the settings: Minimal (no animations, transitions, blur or snow), Standard (the previous behaviour, default) and High (spring dialogs, card cascade, growing pressed elements, more snow). Reduced motion settings win over High.
+- Microsoft sign-in on Windows: credentials longer than the 2560-byte Credential Manager limit are split across several items of the same vault. An interrupted save keeps the previous credentials, and items from earlier versions stay readable.
+- Microsoft sign-in errors distinguish a missing licence, a missing game profile, an Xbox Live refusal, a network failure and a server refusal.
+- News come from `gorodurodov.ru` for players without access to Telegram, with the public Telegram page as a fallback. Line breaks and video previews are kept, quoted replies are ignored and the feed fills its column.
+- Memory: a minimized or hidden window stops drawing its page and lowers its memory target (Windows), gallery previews are JPEG instead of PNG, and the instance log redraws only when its text changed.
+- The customization shows looks as a described list with the current one marked and adds the default look. Changing a look keeps the performance mode.
+- Version 3.0.0 across the app, Tauri, Cargo and Arch packaging.
+
+See [3.0.0 release notes](docs/RELEASE_NOTES_3.0.0.md).
+
 ## 2.9.9 Pre-Release — new interface, content and screenshot editor
 
 - New shell: frameless window with its own controls, history buttons and account switcher; the sidebar lists the user's instances with icons, running state and a context menu.
