@@ -20,6 +20,8 @@ mod storage;
 
 use account_commands::auth_error;
 use std::sync::atomic::AtomicU64;
+#[cfg(windows)]
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 use storage::{Result, Snapshot, Store};
 use tauri::{Emitter, Manager};
@@ -83,6 +85,47 @@ fn fit_main_window(window: &tauri::Window) -> tauri::Result<()> {
 		window.set_position(tauri::PhysicalPosition::new(left as i32, top as i32))?;
 	}
 	Ok(())
+}
+
+/// WebView2 keeps drawing the page of a minimized or hidden window unless the host reports that
+/// nobody can see it. The page also gives its memory back until it is shown again.
+/// Repeated calls with the same state are ignored.
+#[cfg(windows)]
+fn set_page_visible(window: &tauri::Window, visible: bool) {
+	static VISIBLE: AtomicBool = AtomicBool::new(true);
+	if window.label() != "main" || VISIBLE.swap(visible, Ordering::Relaxed) == visible {
+		return;
+	}
+	let Some(webview) = window.app_handle().get_webview_window("main") else {
+		return;
+	};
+	let result = webview.with_webview(move |webview| {
+		use webview2_com::Microsoft::Web::WebView2::Win32::{
+			COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+			COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, ICoreWebView2_19,
+		};
+		use windows_core::Interface;
+		let controller = webview.controller();
+		// SAFETY: Tauri runs this on the thread that owns the live controller.
+		let result = unsafe {
+			controller.SetIsVisible(visible).and_then(|()| {
+				controller
+					.CoreWebView2()?
+					.cast::<ICoreWebView2_19>()?
+					.SetMemoryUsageTargetLevel(if visible {
+						COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+					} else {
+						COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+					})
+			})
+		};
+		if let Err(error) = result {
+			tracing::warn!("page visibility change failed: {error}");
+		}
+	});
+	if let Err(error) = result {
+		tracing::warn!("page visibility change failed: {error}");
+	}
 }
 
 fn restore_main_window(window: &tauri::Window) -> tauri::Result<()> {
@@ -415,6 +458,10 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 	let builder = tauri::Builder::default()
 		.manage(state)
 		.on_window_event(|window, event| {
+			#[cfg(windows)]
+			if let tauri::WindowEvent::Resized(_) = event {
+				set_page_visible(window, !window.is_minimized().unwrap_or(false));
+			}
 			if let tauri::WindowEvent::CloseRequested { api, .. } = event {
 				if window.label() != "main" {
 					return;
@@ -426,6 +473,8 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 					// Keep the process observer alive while the game runs, without keeping the UI open.
 					api.prevent_close();
 					let _ = window.hide();
+					#[cfg(windows)]
+					set_page_visible(window, false);
 					let window = window.clone();
 					let engine = engine.clone();
 					tauri::async_runtime::spawn(async move {
@@ -445,6 +494,8 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		})
 		.plugin(tauri_plugin_single_instance::init(|app, _, _| {
 			if let Some(window) = app.get_webview_window("main") {
+				#[cfg(windows)]
+				set_page_visible(&window.as_ref().window(), true);
 				let _ = window.show();
 				let _ = window.unminimize();
 				let _ = window.set_focus();

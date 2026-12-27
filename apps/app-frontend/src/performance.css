@@ -1,0 +1,157 @@
+/*
+ * Performance modes and the New Year colours. The standard mode has no rules here:
+ * it is the interface as it is described in shell.css.
+ */
+
+/* Low: `.no-motion` and `.no-blur` on the launcher do the rest. */
+:root[data-performance='low'] :is(.main-area, .instance-card) {
+	backdrop-filter: none !important;
+}
+
+/* High. `.rich-motion` is absent while any setting asks for less motion. */
+.launcher.rich-motion {
+	--ease-pop: cubic-bezier(0.2, 1.45, 0.4, 1);
+	--motion-rich: calc(420ms * var(--ui-motion, 1));
+}
+/* press-motion.ts makes pressed elements larger; the standard mode presses them in. */
+:root:not([data-button-motion='false']) .launcher.rich-motion :is(button, a):active {
+	transform: none;
+}
+:root:not([data-page-transition='none'])
+	.launcher.rich-motion
+	.main-area
+	> :is(section, .settings-view) {
+	animation: rich-page var(--motion-rich) var(--ease-out-expo);
+}
+@keyframes rich-page {
+	from {
+		opacity: 0;
+		translate: 0 18px;
+		scale: 0.975;
+	}
+}
+.rich-motion
+	:is(.instance-grid, .gallery-grid, .catalog-list, .accounts-list, .accounts-providers)
+	> * {
+	animation: rich-card var(--motion-rich) var(--ease-pop) backwards;
+	animation-delay: calc(280ms * var(--ui-motion, 1));
+}
+.rich-motion :is(.gallery-grid, .catalog-list) > :is(.gallery-loading, .catalog-skeleton) {
+	animation: skeleton-pulse 2.7s ease-in-out infinite;
+}
+.rich-motion
+	:is(.instance-grid, .gallery-grid, .catalog-list, .accounts-list, .accounts-providers)
+	> :nth-child(1) {
+	animation-delay: calc(0ms * var(--ui-motion, 1));
+}
+.rich-motion
+	:is(.instance-grid, .gallery-grid, .catalog-list, .accounts-list, .accounts-providers)
+	> :nth-child(2) {
+	animation-delay: calc(35ms * var(--ui-motion, 1));
+}
+.rich-motion
+	:is(.instance-grid, .gallery-grid, .catalog-list, .accounts-list, .accounts-providers)
+	> :nth-child(3) {
+	animation-delay: calc(70ms * var(--ui-motion, 1));
+}
+.rich-motion
+	:is(.instance-grid, .gallery-grid, .catalog-list, .accounts-list, .accounts-providers)
+	> :nth-child(4) {
+	animation-delay: calc(105ms * var(--ui-motion, 1));
+}
+.rich-motion
+	:is(.instance-grid, .gallery-grid, .catalog-list, .accounts-list, .accounts-providers)
+	> :nth-child(5) {
+	animation-delay: calc(140ms * var(--ui-motion, 1));
+}
+.rich-motion
+	:is(.instance-grid, .gallery-grid, .catalog-list, .accounts-list, .accounts-providers)
+	> :nth-child(6) {
+	animation-delay: calc(175ms * var(--ui-motion, 1));
+}
+.rich-motion
+	:is(.instance-grid, .gallery-grid, .catalog-list, .accounts-list, .accounts-providers)
+	> :nth-child(7) {
+	animation-delay: calc(210ms * var(--ui-motion, 1));
+}
+.rich-motion
+	:is(.instance-grid, .gallery-grid, .catalog-list, .accounts-list, .accounts-providers)
+	> :nth-child(8) {
+	animation-delay: calc(245ms * var(--ui-motion, 1));
+}
+@keyframes rich-card {
+	from {
+		opacity: 0;
+		translate: 0 16px;
+		scale: 0.94;
+	}
+}
+:root:not([data-hover-style='none']) .rich-motion .instance-card:hover {
+	box-shadow: 0 12px 32px color-mix(in srgb, var(--figma-accent) 28%, transparent);
+}
+.rich-motion dialog {
+	transform: translateY(14px) scale(0.92);
+	transition-duration: calc(320ms * var(--ui-motion, 1));
+	transition-timing-function: ease-out, var(--ease-pop), ease, ease;
+}
+.rich-motion dialog[open] {
+	transform: none;
+}
+@starting-style {
+	.rich-motion dialog[open] {
+		transform: translateY(14px) scale(0.92);
+	}
+}
+.rich-motion .performance-mode.burst {
+	animation: rich-burst calc(700ms * var(--ui-motion, 1)) var(--ease-out-expo);
+}
+.rich-motion .performance-mode.burst::after {
+	position: absolute;
+	inset: -1.5px;
+	border: 2px solid var(--figma-accent);
+	border-radius: inherit;
+	animation: rich-ring calc(800ms * var(--ui-motion, 1)) var(--ease-out-expo) both;
+	content: '';
+	pointer-events: none;
+}
+@keyframes rich-burst {
+	30% {
+		scale: 1.05;
+		box-shadow: 0 0 42px color-mix(in srgb, var(--figma-accent) 60%, transparent);
+	}
+	60% {
+		scale: 0.99;
+	}
+}
+@keyframes rich-ring {
+	to {
+		opacity: 0;
+		scale: 1.08 1.6;
+	}
+}
+
+/* New Year: the dark surfaces become a winter night, the light ones frost. */
+:root[data-season='new-year'] {
+	--figma-background: #090e15;
+	--figma-panel: #0f1722;
+	--figma-control: #1a2533;
+	--figma-border: #2c3b4e;
+	--figma-muted: #8694a6;
+	--figma-muted-alt: #8694a6;
+	--tone-sunken: #131d29;
+	--tone-raised: #223042;
+	--tone-hover: #354961;
+	--tone-label: #9aa9bb;
+}
+:root[data-season='new-year'][data-theme='light'] {
+	--figma-background: #dbe6f0;
+	--figma-panel: #eef4f9;
+	--figma-control: #ffffff;
+	--figma-border: #cddae7;
+	--figma-muted: #5b6b7d;
+	--figma-muted-alt: #5b6b7d;
+	--tone-sunken: #e6eef6;
+	--tone-raised: #dfe9f3;
+	--tone-hover: #bfd0e0;
+	--tone-label: #51606f;
+}

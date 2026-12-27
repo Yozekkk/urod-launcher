@@ -4,5 +4,6 @@ import './styles.css'
 import './design-system.css'
 import './figma.css'
 import './shell.css'
+import './performance.css'
 
 createApp(App).mount('#app')

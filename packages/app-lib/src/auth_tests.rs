@@ -722,7 +722,10 @@ async fn native_credential_roundtrip_and_delete_without_real_account_tokens() {
 	let key = format!("stage2-verification-{}", Uuid::new_v4());
 	vault::save(
 		&key,
-		&json!({"marker":"synthetic-nonsecret-native-vault-fixture"}),
+		&json!({
+			"marker": "synthetic-nonsecret-native-vault-fixture",
+			"padding": "x".repeat(6000),
+		}),
 	)
 	.await
 	.expect("native credential save");
@@ -734,6 +737,7 @@ async fn native_credential_roundtrip_and_delete_without_real_account_tokens() {
 		.await
 		.expect("native credential deletion");
 	assert_eq!(loaded["marker"], "synthetic-nonsecret-native-vault-fixture");
+	assert_eq!(loaded["padding"], "x".repeat(6000));
 	assert!(
 		vault::load::<Value>(&key)
 			.await

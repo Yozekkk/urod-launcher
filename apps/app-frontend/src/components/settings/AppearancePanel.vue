@@ -5,6 +5,7 @@ import CustomizationPanel from '../CustomizationPanel.vue'
 import SettingRow from './SettingRow.vue'
 import SettingsSwitch from './SettingsSwitch.vue'
 
+defineProps<{ still: boolean }>()
 const settings = defineModel<Settings>({ required: true })
 // The light or dark theme is chosen in the customization below; this one only deepens the dark one.
 const deepBlack = computed({
@@ -30,6 +31,6 @@ const switches = [
 		<SettingRow v-for="item in switches" :key="item.key" :title="item.title" :detail="item.detail">
 			<SettingsSwitch v-model="settings[item.key]" :label="item.title" />
 		</SettingRow>
-		<CustomizationPanel v-model="settings.customization" />
+		<CustomizationPanel v-model="settings.customization" :still="still" />
 	</div>
 </template>

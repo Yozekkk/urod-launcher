@@ -1,6 +1,6 @@
 [package]
 name = "urod-launcher"
-version = "2.9.9"
+version = "3.0.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -34,7 +34,7 @@ sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "run
 uuid = { version = "1", features = ["serde", "v4"] }
 md5 = "0.8"
 dirs = "6"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 base64 = "0.22"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 futures-util = "0.3"
@@ -62,3 +62,5 @@ minisign-verify = "0.2.5"
 gtk = "0.18"
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
+webview2-com = "0.39"
+windows-core = "0.62"

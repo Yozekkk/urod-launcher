@@ -6,11 +6,13 @@ import type { Settings } from '../models'
 import AppIcon from './AppIcon.vue'
 import AppearancePanel from './settings/AppearancePanel.vue'
 import LauncherPanel from './settings/LauncherPanel.vue'
+import PerformancePanel from './settings/PerformancePanel.vue'
 import SettingRow from './settings/SettingRow.vue'
 import SettingsSwitch from './settings/SettingsSwitch.vue'
 import UpdatesPanel from './settings/UpdatesPanel.vue'
 
-type Section = 'global' | 'java' | 'resources' | 'launcher' | 'updates' | 'appearance'
+type Section =
+	'global' | 'java' | 'resources' | 'launcher' | 'updates' | 'performance' | 'appearance'
 defineProps<{
 	memoryBudget: { physical_mb: number | null; maximum_mb: number }
 	dataDir: string
@@ -22,6 +24,8 @@ defineProps<{
 	updates: ReturnType<typeof useLauncherUpdates>
 	autostart: boolean
 	autostartAvailable: boolean
+	/** Animations are off right now, whichever setting did it. */
+	still: boolean
 }>()
 const emit = defineEmits<{
 	close: []
@@ -48,6 +52,7 @@ const groups: {
 		items: [
 			{ id: 'launcher', label: 'Общие', icon: 'settings' },
 			{ id: 'updates', label: 'Обновления', icon: 'refresh' },
+			{ id: 'performance', label: 'Производительность', icon: 'gauge' },
 			{ id: 'appearance', label: 'Внешний вид', icon: 'moon' },
 		],
 	},
@@ -346,7 +351,12 @@ async function openBackupFolder() {
 					:online="online"
 					:changed="changed"
 				/>
-				<AppearancePanel v-else v-model="settings" />
+				<PerformancePanel
+					v-else-if="section === 'performance'"
+					v-model="settings.customization.performance"
+					:still="still"
+				/>
+				<AppearancePanel v-else v-model="settings" :still="still" />
 			</Transition>
 		</div>
 	</section>

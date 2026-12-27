@@ -115,8 +115,33 @@ pub(crate) async fn cancel_login(
 	Ok(())
 }
 pub(crate) fn auth_error(error: urod_app_lib::Error) -> String {
+	use urod_app_lib::{AuthStep, AuthenticationError as Auth, Error};
+	tracing::warn!(%error, "Microsoft account operation failed");
 	match error {
-		urod_app_lib::Error::Vault(_) => "Не удалось сохранить токены в системном хранилище. Разблокируйте хранилище ключей и повторите вход.".into(),
+		Error::Vault(_) => "Не удалось сохранить токены в системном хранилище. Разблокируйте хранилище ключей и повторите вход.".into(),
+		Error::Authentication(Auth::MissingEntitlement) => {
+			"На этом аккаунте Microsoft нет лицензии Minecraft Java Edition.".into()
+		}
+		Error::Authentication(Auth::HttpStatus {
+			step: AuthStep::MinecraftProfile,
+			status_code,
+		}) if status_code.as_u16() == 404 => {
+			"У аккаунта нет профиля Minecraft Java Edition. Создайте никнейм на minecraft.net и повторите вход.".into()
+		}
+		Error::Authentication(Auth::HttpStatus {
+			step: AuthStep::XstsAuthorize | AuthStep::SisuAuthorize,
+			status_code,
+		}) => format!(
+			"Xbox Live отклонил вход (HTTP {}). Проверьте, что у аккаунта есть профиль Xbox и нет возрастных ограничений.",
+			status_code.as_u16()
+		),
+		Error::Authentication(Auth::Request { .. }) => {
+			"Нет связи с серверами Microsoft. Проверьте подключение и повторите вход.".into()
+		}
+		Error::Authentication(Auth::HttpStatus { status_code, .. }) => format!(
+			"Сервер авторизации отклонил запрос (HTTP {}). Повторите вход позже.",
+			status_code.as_u16()
+		),
 		_ => "Не удалось войти через Microsoft. Проверьте подключение, наличие Minecraft Java Edition и повторите вход.".into(),
 	}
 }

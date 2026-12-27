@@ -8,6 +8,7 @@ import {
 	provide,
 	reactive,
 	ref,
+	shallowRef,
 	watch,
 } from 'vue'
 import { operationTitle, operationMessage } from './operation-labels'
@@ -31,6 +32,7 @@ import FigmaGlobalSettings from './components/FigmaGlobalSettings.vue'
 import ElyLoginDialog from './components/ElyLoginDialog.vue'
 import LibraryPage from './components/LibraryPage.vue'
 const AccountsPage = defineAsyncComponent(() => import('./components/AccountsPage.vue'))
+const SnowLayer = defineAsyncComponent(() => import('./components/SnowLayer.vue'))
 const SkinsPage = defineAsyncComponent(() => import('./components/SkinsPage.vue'))
 import ContentPage from './components/ContentPage.vue'
 import GalleryPage from './components/GalleryPage.vue'
@@ -41,6 +43,7 @@ import OperationPanel from './components/OperationPanel.vue'
 import { isTerminalPhase, operationPercent, useGameOperations } from './game-operations'
 import { parseLauncherRoute, canonicalLauncherHash, type Page } from './routes'
 import { useSystemReducedMotion } from './skins/motion'
+import { usePressMotion } from './press-motion'
 import { type Account, type Settings, type Skin, type Snapshot } from './models'
 import { gameApi, type Instance } from './game-api'
 import { createInstanceActions, instanceActionsKey } from './instance-actions'
@@ -134,10 +137,11 @@ const routeDetail = ref<string | null>(null)
 const packLogSearch = ref('')
 type PackLogLevel = 'errors' | 'warnings' | 'information'
 const packLogFilter = ref<'all' | PackLogLevel>('all')
-const packLogLines = ref<string[]>([])
+const packLogLines = shallowRef<string[]>([])
 const packLogError = ref('')
 const packLogOpen = ref(false)
 let packLogRequest = 0
+let packLogText = ''
 let packLogTimer: ReturnType<typeof setInterval> | undefined
 async function refreshPackLog() {
 	const instanceId = page.value === 'library' ? routeDetail.value : null
@@ -146,7 +150,11 @@ async function refreshPackLog() {
 	try {
 		const text = await gameApi.gameLogTail(instanceId)
 		if (request !== packLogRequest || routeDetail.value !== instanceId) return
-		packLogLines.value = text.split(/\r?\n/).filter(Boolean).slice(-200)
+		// The log is read every few seconds; an unchanged one must not redraw its 200 lines.
+		if (text !== packLogText) {
+			packLogText = text
+			packLogLines.value = text.split(/\r?\n/).filter(Boolean).slice(-200)
+		}
 		packLogError.value = ''
 	} catch (reason) {
 		if (request !== packLogRequest || routeDetail.value !== instanceId) return
@@ -155,6 +163,7 @@ async function refreshPackLog() {
 }
 watch([page, routeDetail], () => {
 	packLogRequest++
+	packLogText = ''
 	packLogLines.value = []
 	packLogError.value = ''
 	packLogOpen.value = false
@@ -265,12 +274,23 @@ const accountSection = computed(() =>
 )
 const skinAccessLoading = ref(false)
 const systemReducedMotion = useSystemReducedMotion()
+// Customization applies before it is saved, so the draft is the current state.
+const look = computed(() => draft.value?.customization)
+const lightTheme = computed(
+	() =>
+		look.value?.theme === 'light' ||
+		(look.value?.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches),
+)
+const lowPerformance = computed(() => look.value?.performance === 'low')
 const stillPreviews = computed(
 	() =>
+		lowPerformance.value ||
 		systemReducedMotion.value ||
 		!!snapshot.value?.settings.reduced_motion ||
 		snapshot.value?.settings.animations === false,
 )
+const still = computed(() => stillPreviews.value || !!look.value?.reducedMotion)
+usePressMotion(() => look.value?.performance === 'high' && look.value.buttonMotion && !still.value)
 const editNickname = ref('')
 const deleting = ref(false)
 const activeAccount = computed(() => snapshot.value?.accounts.find((account) => account.active))
@@ -651,8 +671,12 @@ onUnmounted(() => {
 		class="launcher"
 		:class="{
 			oled: snapshot?.settings.theme === 'oled',
-			'no-motion': snapshot?.settings.reduced_motion || snapshot?.settings.animations === false,
-			'no-blur': snapshot?.settings.blur === false,
+			'no-motion':
+				lowPerformance ||
+				snapshot?.settings.reduced_motion ||
+				snapshot?.settings.animations === false,
+			'no-blur': lowPerformance || snapshot?.settings.blur === false,
+			'rich-motion': look?.performance === 'high' && !still,
 			'is-settings': page === 'settings',
 			'is-pack-detail': page === 'library' && !!routeDetail,
 		}"
@@ -813,6 +837,7 @@ onUnmounted(() => {
 						:updates="launcherUpdates"
 						:autostart="autostart"
 						:autostart-available="autostartAvailable"
+						:still="still"
 						@close="setPage('library')"
 						@save="saveSettings"
 						@toggle-autostart="toggleAutostart"
@@ -1100,6 +1125,12 @@ onUnmounted(() => {
 		<ElyLoginDialog ref="elyLoginDialog" @saved="applySnapshot" @busy="authenticating = $event" />
 		<InstanceDialogs v-if="snapshot" :settings="snapshot.settings" :memory-budget="memoryBudget" />
 		<ContextMenu ref="contextMenu" @select="performMenuAction" />
+		<SnowLayer
+			v-if="look?.newYear && !still"
+			:key="look.performance"
+			:light="lightTheme"
+			:rich="look.performance === 'high'"
+		/>
 		<TooltipHost />
 		<ToastStack />
 	</div>

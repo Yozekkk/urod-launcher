@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
+import AppIcon from './AppIcon.vue'
 import MenuIcon from './ui/MenuIcon.vue'
 import SelectMenu from './ui/SelectMenu.vue'
 import SettingsSwitch from './settings/SettingsSwitch.vue'
 import {
+	applyPreset,
+	currentPreset,
 	defaults,
 	fields,
 	presets,
@@ -13,6 +16,15 @@ import {
 	type Field,
 } from '../customization'
 const model = defineModel<Customization>({ required: true })
+defineProps<{ still: boolean }>()
+const selectedPreset = computed(() => currentPreset(model.value))
+const presetDetails: Record<string, string> = {
+	Обычная: 'Тёмная тема с красным акцентом.',
+	Город: 'Градиентный фон ночного города.',
+	Минимализм: 'Контурные карточки и меньше движения.',
+	Светлая: 'Светлые панели и синий акцент.',
+	Новогодняя: 'Зимние цвета, снег, снежки и Дед Мороз. Остальные настройки сохраняются.',
+}
 const error = shallowRef('')
 const fileInput = shallowRef<HTMLInputElement | null>(null)
 const count = computed(() => fields.length)
@@ -69,7 +81,7 @@ function reset(key: keyof Customization) {
 	model.value = { ...model.value, [key]: defaults[key] }
 }
 function preset(name: string) {
-	model.value = { ...defaults, ...presets[name] }
+	model.value = applyPreset(model.value, name)
 	error.value = ''
 }
 function exportJson() {
@@ -120,15 +132,35 @@ function uploadBackground(event: Event) {
 			</div>
 			<button class="settings-button" @click="model = { ...defaults }">Сбросить всё</button>
 		</div>
-		<div class="customization-presets">
-			<button
-				v-for="(_, label) in presets"
-				:key="label"
-				class="settings-button"
-				@click="preset(label)"
+		<div class="customization-looks" role="radiogroup" aria-label="Готовое оформление">
+			<label
+				v-for="(_, name) in presets"
+				:key="name"
+				class="customization-look"
+				:class="{ selected: selectedPreset === name }"
 			>
-				{{ label }}
-			</button>
+				<input
+					type="radio"
+					name="customization-look"
+					class="sr-only"
+					:checked="selectedPreset === name"
+					@change="preset(name)"
+				/>
+				<span
+					><strong>{{ name }}</strong
+					><small>{{ presetDetails[name] }}</small></span
+				>
+				<AppIcon v-if="selectedPreset === name" name="check" :size="15" />
+			</label>
+		</div>
+		<p v-if="model.newYear" class="customization-hint" role="status">
+			{{
+				still
+					? 'Снега нет, потому что анимации выключены режимом «Минимальная», настройками движения или системой.'
+					: 'Зажмите кнопку мыши на пустом месте и ведите, чтобы скатать снежок. Поднесите один снежок к другому, и они склеятся; три друг на друге станут снеговиком. Щелчок разбивает снежок.'
+			}}
+		</p>
+		<div class="customization-presets">
 			<button class="settings-button" @click="exportJson">Экспорт JSON</button>
 			<label class="settings-button"
 				>Импорт JSON<input
@@ -210,6 +242,55 @@ function uploadBackground(event: Event) {
 	margin: 4px 0 0;
 	color: var(--figma-muted);
 	font-size: calc(13px * var(--ui-text, 1));
+}
+.customization-looks {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 16px;
+}
+.customization-look {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	padding: 9px 14px;
+	border: 1.5px solid transparent;
+	border-radius: calc(12px * var(--ui-round, 1));
+	background: var(--tone-sunken);
+	cursor: pointer;
+	transition:
+		background-color var(--motion-base),
+		border-color var(--motion-base);
+}
+.customization-look:hover {
+	background: var(--tone-raised);
+}
+.customization-look.selected {
+	border-color: var(--figma-accent);
+}
+.customization-look:has(input:focus-visible) {
+	outline: 2px solid var(--figma-text);
+	outline-offset: 2px;
+}
+.customization-look strong {
+	display: block;
+	font-size: calc(14px * var(--ui-text, 1));
+	font-weight: 500;
+}
+.customization-look small,
+.customization-hint {
+	color: var(--figma-muted);
+	font-size: calc(12px * var(--ui-text, 1));
+	line-height: 1.35;
+}
+.customization-look svg {
+	flex: none;
+	color: var(--figma-accent);
+}
+.customization-hint {
+	margin: 10px 0 0;
 }
 .customization-presets {
 	display: flex;

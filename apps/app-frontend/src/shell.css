@@ -93,8 +93,8 @@
 	padding: 0;
 }
 .figma-news .telegram-news {
-	width: min(219px, 100%);
-	padding: 12px 0 24px 13px;
+	width: 100%;
+	padding: 12px 20px 24px 13px;
 	border-top: calc(1px * var(--ui-line, 1)) solid var(--figma-border);
 }
 

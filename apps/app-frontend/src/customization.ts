@@ -39,6 +39,8 @@ export const defaults = {
 	showAccountHead: true,
 	toastPosition: 'top-right',
 	language: 'ru',
+	performance: 'standard',
+	newYear: false,
 } as const
 export type Customization = {
 	[K in keyof typeof defaults]: (typeof defaults)[K] extends number
@@ -147,6 +149,11 @@ const legacyHomeFields = [
 	toggle('showServer', 'Карточка сервера'),
 	toggle('showNews', 'Блок новостей'),
 ]
+/** Shown as their own controls in the settings instead of rows of the customization panel. */
+const separateFields = [
+	choices('performance', 'Режим производительности', ['low', 'standard', 'high']),
+	toggle('newYear', 'Новогодняя тема'),
+]
 const hex = /^#[0-9a-fA-F]{6}$/
 export function validateCustomization(input: unknown): Customization {
 	if (!input || typeof input !== 'object' || Array.isArray(input))
@@ -155,7 +162,7 @@ export function validateCustomization(input: unknown): Customization {
 	if (Object.keys(source).some((key) => !(key in defaults)))
 		throw Error('Файл содержит неизвестные параметры')
 	const result = { ...defaults } as Customization
-	for (const field of [...fields, ...legacyHomeFields]) {
+	for (const field of [...fields, ...separateFields, ...legacyHomeFields]) {
 		const value =
 			field.key === 'homeOrder' && source[field.key] === 'academy-first'
 				? 'community-first'
@@ -204,6 +211,7 @@ export function normalizeCustomization(input: unknown): Customization {
 	return result
 }
 export const presets: Record<string, Partial<Customization>> = {
+	Обычная: {},
 	Город: {
 		palette: 'red',
 		theme: 'dark',
@@ -219,6 +227,21 @@ export const presets: Record<string, Partial<Customization>> = {
 		reducedMotion: true,
 	},
 	Светлая: { theme: 'light', palette: 'blue', backgroundType: 'solid', cardStyle: 'solid' },
+	// Winter colours lie over the chosen theme, so this look keeps the other settings.
+	Новогодняя: { newYear: true },
+}
+export function applyPreset(current: Customization, name: string): Customization {
+	if (presets[name]?.newYear) return { ...current, reducedMotion: false, ...presets[name] }
+	// A look does not decide how much the computer should work.
+	return { ...defaults, performance: current.performance, ...presets[name] }
+}
+/** The look that the current settings match, if the person has not changed it further. */
+export function currentPreset(current: Customization) {
+	if (current.newYear) return Object.keys(presets).find((name) => presets[name]!.newYear)
+	return Object.keys(presets).find((name) => {
+		const look = applyPreset(current, name)
+		return (Object.keys(look) as (keyof Customization)[]).every((key) => look[key] === current[key])
+	})
 }
 const paletteColors: Record<string, string> = {
 	red: '#d73547',
@@ -237,6 +260,8 @@ export function applyCustomization(input: unknown) {
 			: value.theme
 	root.dataset.theme = theme
 	root.dataset.palette = value.palette
+	root.dataset.performance = value.performance
+	root.dataset.season = value.newYear ? 'new-year' : 'none'
 	root.dataset.navStyle = value.navStyle
 	root.dataset.density = value.density
 	root.dataset.cardStyle = value.cardStyle
@@ -274,7 +299,10 @@ export function applyCustomization(input: unknown) {
 	)
 	root.style.setProperty('--ui-rail', String(value.sidebarWidth / defaults.sidebarWidth))
 	root.style.setProperty('--ui-columns', String(value.libraryColumns))
-	root.style.setProperty('--ui-motion', value.reducedMotion ? '0' : String(value.animationSpeed))
+	root.style.setProperty(
+		'--ui-motion',
+		value.reducedMotion || value.performance === 'low' ? '0' : String(value.animationSpeed),
+	)
 	root.style.setProperty('--ui-bg-size', value.backgroundSize)
 	root.style.setProperty('--ui-bg-position', value.backgroundPosition)
 	root.style.setProperty('--ui-bg-blur', `${value.backgroundBlur}px`)

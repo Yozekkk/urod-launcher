@@ -9,7 +9,10 @@ pub use models::*;
 #[cfg(test)]
 mod auth_tests;
 
-pub use minecraft_auth::MinecraftLoginFlow as LoginFlow;
+pub use minecraft_auth::{
+	MinecraftAuthStep as AuthStep, MinecraftAuthenticationError as AuthenticationError,
+	MinecraftLoginFlow as LoginFlow,
+};
 use std::sync::LazyLock;
 
 pub(crate) static HTTP_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {

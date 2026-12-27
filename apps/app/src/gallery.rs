@@ -227,6 +227,21 @@ fn dimensions(bytes: &[u8]) -> Result<(u32, u32)> {
 		.into_dimensions()
 		.map_err(|_| "Не удалось прочитать PNG".to_string())
 }
+/// The window keeps up to 200 previews in memory. JPEG without chroma subsampling takes a fraction
+/// of the PNG size and looks the same at the size of a card.
+fn thumbnail(image: image::DynamicImage) -> Result<Vec<u8>> {
+	// Twice the minimum card width keeps previews sharp on scaled displays.
+	let image = if image.width() > 480 || image.height() > 300 {
+		image.thumbnail(480, 300)
+	} else {
+		image
+	};
+	let mut jpeg = Vec::new();
+	image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 92)
+		.encode_image(&image.to_rgb8())
+		.map_err(text)?;
+	Ok(jpeg)
+}
 #[tauri::command]
 pub(crate) async fn gallery_thumbnail(
 	window: tauri::WebviewWindow,
@@ -239,20 +254,9 @@ pub(crate) async fn gallery_thumbnail(
 	blocking(move || {
 		check_size(&path)?;
 		let image = decode(&std::fs::read(&path).map_err(text)?)?;
-		// Twice the minimum card width keeps previews sharp on scaled displays.
-		let image = if image.width() > 480 || image.height() > 300 {
-			image.thumbnail(480, 300)
-		} else {
-			image
-		};
-		let mut png = std::io::Cursor::new(Vec::new());
-		image
-			.to_rgb8()
-			.write_to(&mut png, image::ImageFormat::Png)
-			.map_err(text)?;
 		Ok(format!(
-			"data:image/png;base64,{}",
-			base64::engine::general_purpose::STANDARD.encode(png.into_inner())
+			"data:image/jpeg;base64,{}",
+			base64::engine::general_purpose::STANDARD.encode(thumbnail(image)?)
 		))
 	})
 	.await
@@ -507,6 +511,38 @@ mod tests {
 		}
 	}
 
+	#[test]
+	fn previews_are_small_and_visually_unchanged() {
+		let source = image::RgbImage::from_fn(1920, 1080, |x, y| {
+			// Uneven like a rendered frame: a regular pattern would flatter PNG.
+			let grain = (x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(2_246_822_519)) >> 16;
+			let grain = (grain.wrapping_mul(3_266_489_917) >> 26) as u8;
+			image::Rgb([
+				(x / 11) as u8 + grain,
+				(y / 7) as u8 + grain,
+				(x / 24 + y / 24) as u8 + grain,
+			])
+		});
+		let expected = image::DynamicImage::ImageRgb8(source.clone())
+			.thumbnail(480, 300)
+			.to_rgb8();
+		let jpeg = thumbnail(image::DynamicImage::ImageRgb8(source)).expect("preview");
+		let actual = image::load_from_memory(&jpeg).expect("JPEG").to_rgb8();
+		assert_eq!(actual.dimensions(), (480, 270));
+		let error = expected
+			.iter()
+			.zip(actual.iter())
+			.map(|(a, b)| f64::from(a.abs_diff(*b)).powi(2))
+			.sum::<f64>()
+			/ expected.len() as f64;
+		let psnr = 10.0 * (255.0_f64.powi(2) / error).log10();
+		assert!(psnr > 34.0, "PSNR {psnr:.1} dB");
+		let mut png = std::io::Cursor::new(Vec::new());
+		expected
+			.write_to(&mut png, image::ImageFormat::Png)
+			.expect("PNG");
+		assert!(jpeg.len() * 2 < png.get_ref().len());
+	}
 	#[test]
 	fn filename_rejects_traversal() {
 		for s in [

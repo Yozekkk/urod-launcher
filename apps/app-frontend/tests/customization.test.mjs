@@ -8,12 +8,12 @@ import {
 	validateCustomization,
 } from '../src/customization.ts'
 
-test('visible customization excludes three obsolete home controls while all forty keys remain valid', () => {
+test('the panel omits obsolete home controls and options with their own settings', () => {
 	assert.equal(fields.length, 37)
 	assert.deepEqual(new Set(fields.map((field) => field.key)).size, 37)
 	assert.deepEqual(
 		new Set(Object.keys(defaults).filter((key) => !fields.some((field) => field.key === key))),
-		new Set(['homeOrder', 'showServer', 'showNews']),
+		new Set(['homeOrder', 'showServer', 'showNews', 'performance', 'newYear']),
 	)
 	assert.deepEqual(validateCustomization(JSON.parse(JSON.stringify(defaults))), defaults)
 	assert.deepEqual(normalizeCustomization({ theme: 'invalid' }), defaults)
@@ -65,7 +65,7 @@ test('previous home order keeps other saved customization values', () => {
 	assert.equal(migrated.fontSize, 16)
 })
 
-test('all forty customization values survive validation and normalization together', () => {
+test('all customization values survive validation and normalization together', () => {
 	const changed = { ...defaults }
 	for (const field of fields) {
 		const current = changed[field.key]
@@ -79,7 +79,9 @@ test('all forty customization values survive validation and normalization togeth
 	changed.homeOrder = 'server-first'
 	changed.showServer = false
 	changed.showNews = false
-	assert.equal(Object.keys(changed).length, 40)
+	changed.performance = 'high'
+	changed.newYear = true
+	assert.equal(Object.keys(changed).length, 42)
 	assert.deepEqual(validateCustomization(changed), changed)
 	assert.deepEqual(normalizeCustomization(changed), changed)
 })

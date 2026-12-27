@@ -2415,6 +2415,8 @@ dependencies = [
  "num-traits",
  "png 0.18.1",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -6308,7 +6310,7 @@ dependencies = [
 
 [[package]]
 name = "urod-launcher"
-version = "2.9.9"
+version = "3.0.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -6347,6 +6349,8 @@ dependencies = [
  "urod-app-lib",
  "urod-launcher-core",
  "uuid",
+ "webview2-com",
+ "windows-core 0.62.2",
  "winreg 0.55.0",
  "zeroize",
 ]
