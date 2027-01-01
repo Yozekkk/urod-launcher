@@ -8,7 +8,6 @@ import {
 	provide,
 	reactive,
 	ref,
-	shallowRef,
 	watch,
 } from 'vue'
 import { operationTitle, operationMessage } from './operation-labels'
@@ -19,7 +18,6 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart'
 import AppIcon from './components/AppIcon.vue'
-import AsciiBanner from './components/AsciiBanner.vue'
 import AppHeader from './components/shell/AppHeader.vue'
 import AppSidebar from './components/shell/AppSidebar.vue'
 import InstanceDialogs from './components/InstanceDialogs.vue'
@@ -31,6 +29,8 @@ import JavaRuntimeDialog from './components/JavaRuntimeDialog.vue'
 import FigmaGlobalSettings from './components/FigmaGlobalSettings.vue'
 import ElyLoginDialog from './components/ElyLoginDialog.vue'
 import LibraryPage from './components/LibraryPage.vue'
+import PackLog from './components/library/PackLog.vue'
+import CommandPalette from './components/CommandPalette.vue'
 const AccountsPage = defineAsyncComponent(() => import('./components/AccountsPage.vue'))
 const SnowLayer = defineAsyncComponent(() => import('./components/SnowLayer.vue'))
 const SkinsPage = defineAsyncComponent(() => import('./components/SkinsPage.vue'))
@@ -38,14 +38,22 @@ import ContentPage from './components/ContentPage.vue'
 import GalleryPage from './components/GalleryPage.vue'
 import AccountStatistics from './components/AccountStatistics.vue'
 import NewsFeed from './components/NewsFeed.vue'
-import { applyCustomization, normalizeCustomization } from './customization'
+import {
+	applyCustomization,
+	defaults,
+	normalizeCustomization,
+	randomLook,
+	type Customization,
+} from './customization'
+import { readShortcut, type Command } from './commands'
+import { putLook, readLooks, makeLook, type SavedLook } from './looks'
 import OperationPanel from './components/OperationPanel.vue'
 import { isTerminalPhase, operationPercent, useGameOperations } from './game-operations'
 import { parseLauncherRoute, canonicalLauncherHash, type Page } from './routes'
 import { useSystemReducedMotion } from './skins/motion'
 import { usePressMotion } from './press-motion'
 import { type Account, type Settings, type Skin, type Snapshot } from './models'
-import { gameApi, type Instance } from './game-api'
+import { gameApi, loaderNames, type Instance } from './game-api'
 import { createInstanceActions, instanceActionsKey } from './instance-actions'
 import { instanceMenu, type InstanceMenuAction } from './instance-menu'
 import { instanceMenuKey, type MenuExtras } from './instance-menu-host'
@@ -134,63 +142,11 @@ watch(
 )
 const launcherUpdates = useLauncherUpdates()
 const routeDetail = ref<string | null>(null)
-const packLogSearch = ref('')
-type PackLogLevel = 'errors' | 'warnings' | 'information'
-const packLogFilter = ref<'all' | PackLogLevel>('all')
-const packLogLines = shallowRef<string[]>([])
-const packLogError = ref('')
 const packLogOpen = ref(false)
-let packLogRequest = 0
-let packLogText = ''
-let packLogTimer: ReturnType<typeof setInterval> | undefined
-async function refreshPackLog() {
-	const instanceId = page.value === 'library' ? routeDetail.value : null
-	if (!instanceId) return
-	const request = ++packLogRequest
-	try {
-		const text = await gameApi.gameLogTail(instanceId)
-		if (request !== packLogRequest || routeDetail.value !== instanceId) return
-		// The log is read every few seconds; an unchanged one must not redraw its 200 lines.
-		if (text !== packLogText) {
-			packLogText = text
-			packLogLines.value = text.split(/\r?\n/).filter(Boolean).slice(-200)
-		}
-		packLogError.value = ''
-	} catch (reason) {
-		if (request !== packLogRequest || routeDetail.value !== instanceId) return
-		packLogError.value = String(reason)
-	}
-}
-watch([page, routeDetail], () => {
-	packLogRequest++
-	packLogText = ''
-	packLogLines.value = []
-	packLogError.value = ''
-	packLogOpen.value = false
-	if (page.value === 'library' && routeDetail.value) void refreshPackLog()
-})
-const visiblePackLogLines = computed(() => {
-	const operationLines = operations.active.value
-		.filter((job) => job.instance_id === routeDetail.value)
-		.map((job) => ({
-			text: operationMessage(job),
-			level: (job.error ? 'errors' : 'information') as PackLogLevel,
-		}))
-	const gameLines = packLogLines.value.map((line) => ({
-		text: line,
-		level: (/\b(?:ERROR|FATAL)\b/i.test(line)
-			? 'errors'
-			: /\bWARN(?:ING)?\b/i.test(line)
-				? 'warnings'
-				: 'information') as PackLogLevel,
-	}))
-	const query = packLogSearch.value.toLocaleLowerCase()
-	return [...operationLines, ...gameLines].filter(
-		(line) =>
-			(packLogFilter.value === 'all' || line.level === packLogFilter.value) &&
-			line.text.toLocaleLowerCase().includes(query),
-	)
-})
+watch([page, routeDetail], () => (packLogOpen.value = false))
+const catalogOpen = computed(() => page.value === 'content' && !routeDetail.value)
+/** In a narrow window the filters open over the catalog. */
+const catalogFiltersOpen = ref(false)
 const snapshot = ref<Snapshot | null>(null)
 const draft = ref<Settings | null>(null)
 const memoryBudget = ref<{ physical_mb: number | null; maximum_mb: number }>({
@@ -276,11 +232,183 @@ const skinAccessLoading = ref(false)
 const systemReducedMotion = useSystemReducedMotion()
 // Customization applies before it is saved, so the draft is the current state.
 const look = computed(() => draft.value?.customization)
+const systemLight = matchMedia('(prefers-color-scheme: light)')
+const systemIsLight = ref(systemLight.matches)
+function followSystemTheme() {
+	systemIsLight.value = systemLight.matches
+	if (look.value?.theme === 'system') applyCustomization(look.value)
+}
 const lightTheme = computed(
-	() =>
-		look.value?.theme === 'light' ||
-		(look.value?.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches),
+	() => look.value?.theme === 'light' || (look.value?.theme === 'system' && systemIsLight.value),
 )
+function customize(patch: Partial<Customization>) {
+	if (draft.value) draft.value.customization = { ...draft.value.customization, ...patch }
+}
+async function storeLooks(looks: SavedLook[]) {
+	if (!(await mutate('save_looks', { looks }))) return false
+	// Looks are stored at once, so they must not count as an unsaved change of the settings.
+	if (draft.value) draft.value.looks = looks
+	return true
+}
+async function saveLook(name: string) {
+	if (!draft.value) return
+	const looks = readLooks(draft.value.looks)
+	if (await storeLooks(putLook(looks, makeLook(name, draft.value.customization))))
+		notify({ text: `Оформление «${name}» сохранено` })
+}
+async function removeLook(name: string) {
+	if (draft.value)
+		await storeLooks(readLooks(draft.value.looks).filter((item) => item.name !== name))
+}
+
+const palette = ref<InstanceType<typeof CommandPalette> | null>(null)
+const commands = computed<Command[]>(() => {
+	const pageIcons: Record<string, string> = {
+		library: 'grid',
+		content: 'catalog',
+		accounts: 'accounts',
+		gallery: 'image',
+		settings: 'settings',
+	}
+	const instances = library.instances.value
+	return [
+		...instances
+			.filter((item) => item.status === 'ready' && activeAccount.value)
+			.map((item) => ({
+				id: `play-${item.id}`,
+				label: `Играть: ${item.name}`,
+				hint: `${loaderNames[item.loader]} ${item.game_version}`,
+				icon: 'play',
+				words: `${item.group || ''} запустить`,
+				run: () => void playFromAnywhere(item.id),
+			})),
+		...instances.map((item) => ({
+			id: `open-${item.id}`,
+			label: item.name,
+			hint: 'Открыть сборку',
+			image: item.icon || null,
+			words: item.group || '',
+			run: () => (location.hash = `/library/${item.id}`),
+		})),
+		...navigation.value.map((item, index) => ({
+			id: `page-${item.id}`,
+			label: item.label,
+			hint: `Ctrl+${index + 1}`,
+			icon: pageIcons[item.id],
+			words: 'раздел страница',
+			run: () => setPage(item.id),
+		})),
+		{
+			id: 'create',
+			label: 'Новая сборка',
+			hint: 'Ctrl+N',
+			icon: 'plus',
+			words: 'создать',
+			run: () => instanceActions.create(),
+		},
+		{
+			id: 'import',
+			label: 'Импорт сборки',
+			hint: '.mrpack или .zip',
+			icon: 'download',
+			words: 'prism multimc',
+			run: () => {
+				setPage('library')
+				void instanceActions.importPack()
+			},
+		},
+		{
+			id: 'theme',
+			label: lightTheme.value ? 'Включить тёмную тему' : 'Включить светлую тему',
+			hint: 'Внешний вид',
+			icon: 'theme',
+			run: () => customize({ theme: lightTheme.value ? 'dark' : 'light' }),
+		},
+		{
+			id: 'random-look',
+			label: 'Случайное оформление',
+			hint: 'Внешний вид',
+			icon: 'shuffle',
+			words: 'тема цвет',
+			run: () => {
+				if (look.value) customize(randomLook(look.value))
+			},
+		},
+		{
+			id: 'news',
+			label: look.value?.showNews ? 'Скрыть новости' : 'Показать новости',
+			hint: 'Внешний вид',
+			icon: 'news',
+			run: () => customize({ showNews: !look.value?.showNews }),
+		},
+	]
+})
+/** Used by shortcuts and the quick search, where the instance page may not be open. */
+async function playFromAnywhere(id: string) {
+	if (!library.loaded.value) await library.refresh(true)
+	const instance = library.instances.value.find((item) => item.id === id)
+	if (!instance) {
+		notify({ type: 'error', text: 'Сборка из ярлыка не найдена: возможно, её удалили.' })
+		return
+	}
+	location.hash = `/library/${id}`
+	if (instance.status !== 'running') await instanceActions.installOrPlay(instance)
+}
+function shortcuts(event: KeyboardEvent) {
+	const shortcut = readShortcut(event)
+	if (!shortcut || !snapshot.value) return
+	event.preventDefault()
+	if (shortcut.type === 'search') {
+		if (!document.querySelector('dialog[open]:not(.command-palette)')) palette.value?.open()
+		return
+	}
+	// An open window must not change what is behind it.
+	if (document.querySelector('dialog[open]')) return
+	if (shortcut.type === 'create') instanceActions.create()
+	else if (shortcut.type === 'page') setPage(navigation.value[shortcut.index]!.id)
+}
+
+/** Files being dragged over the window, and what happens when they are released. */
+const dragging = ref(false)
+const dropTarget = computed(() =>
+	page.value === 'library' && routeDetail.value
+		? library.instances.value.find((item) => item.id === routeDetail.value)
+		: undefined,
+)
+async function dropFiles(paths: string[]) {
+	if (!paths.length || document.querySelector('dialog[open]')) return
+	const target = dropTarget.value
+	const packs = paths.filter((path) => /\.mrpack$/i.test(path))
+	if (target && !packs.length) {
+		if (target.status === 'running')
+			notify({ type: 'error', text: 'Закройте игру, прежде чем добавлять файлы в сборку.' })
+		else await instanceActions.addFiles(target, paths)
+		return
+	}
+	const sources = target ? packs : paths.filter((path) => !/\.jar$/i.test(path))
+	if (!sources.length) {
+		notify({ type: 'info', text: 'Откройте сборку, чтобы добавить в неё мод.' })
+		return
+	}
+	setPage('library')
+	for (const path of sources) await instanceActions.importPack(path)
+}
+function openLink(link: string) {
+	const launch = /^launch\/([0-9a-f-]{36})$/i.exec(link)
+	if (launch) return void playFromAnywhere(launch[1]!)
+	location.hash = canonicalLauncherHash(link)
+	updateRoute()
+}
+let started = false
+/** The first page: a link that opened the launcher wins over the chosen start page. */
+async function openFirstPage() {
+	if (started) return
+	started = true
+	const link = await invoke<string | null>('initial_route').catch(() => null)
+	if (link) return openLink(link)
+	const start = look.value?.startPage as Page | undefined
+	if (start && start !== defaults.startPage && location.hash === '#/library') setPage(start)
+}
 const lowPerformance = computed(() => look.value?.performance === 'low')
 const stillPreviews = computed(
 	() =>
@@ -304,6 +432,8 @@ function completeSettings(settings: Settings | undefined): Settings | undefined 
 		settings && {
 			...settings,
 			release_channel: settings.release_channel || 'stable',
+			launch_behavior: settings.launch_behavior || 'keep',
+			looks: readLooks(settings.looks),
 			customization: normalizeCustomization(settings.customization),
 		}
 	)
@@ -410,6 +540,7 @@ async function initialize() {
 	try {
 		const result = await invoke<Snapshot>('snapshot')
 		applySnapshot(result)
+		void openFirstPage()
 		memoryBudget.value = await invoke<{
 			physical_mb: number | null
 			maximum_mb: number
@@ -597,21 +728,33 @@ onMounted(() => {
 	document.addEventListener('click', recordButtonClick, true)
 	window.history.replaceState(null, '', '#/library')
 	updateRoute()
-	packLogTimer = setInterval(() => {
-		if (page.value === 'library' && routeDetail.value) void refreshPackLog()
-	}, 3000)
 	window.addEventListener('hashchange', updateRoute)
 	window.addEventListener('online', connectivity)
 	window.addEventListener('offline', connectivity)
+	window.addEventListener('keydown', shortcuts)
+	systemLight.addEventListener('change', followSystemTheme)
 	void listen<string>('urod-route', (event) => {
-		location.hash = canonicalLauncherHash(event.payload)
-		updateRoute()
+		openLink(event.payload)
 	})
 		.then((cleanup) => {
 			if (mounted) eventCleanup.push(cleanup)
 			else cleanup()
 		})
 		.catch(() => {})
+	const own = (listener: Promise<UnlistenFn>) =>
+		void listener
+			.then((cleanup) => {
+				if (mounted) eventCleanup.push(cleanup)
+				else cleanup()
+			})
+			.catch(() => {})
+	own(listen<boolean>('files-dragged', (event) => (dragging.value = event.payload)))
+	own(
+		listen<string[]>('files-dropped', (event) => {
+			dragging.value = false
+			void dropFiles(event.payload)
+		}),
+	)
 	void listen<string>('auth-progress', (event) => {
 		if (event.payload === 'browser' || event.payload === 'minecraft')
 			authStage.value = event.payload
@@ -656,13 +799,14 @@ onMounted(() => {
 onUnmounted(() => {
 	document.removeEventListener('click', recordButtonClick, true)
 	clearTimeout(customizationTimer)
-	clearInterval(packLogTimer)
 	library.stop()
 	mounted = false
 	for (const cleanup of eventCleanup) cleanup()
 	window.removeEventListener('hashchange', updateRoute)
 	window.removeEventListener('online', connectivity)
 	window.removeEventListener('offline', connectivity)
+	window.removeEventListener('keydown', shortcuts)
+	systemLight.removeEventListener('change', followSystemTheme)
 })
 </script>
 
@@ -679,6 +823,7 @@ onUnmounted(() => {
 			'rich-motion': look?.performance === 'high' && !still,
 			'is-settings': page === 'settings',
 			'is-pack-detail': page === 'library' && !!routeDetail,
+			'is-catalog': catalogOpen,
 		}"
 	>
 		<a href="#main-content" class="skip-link" @click.prevent="focusMain">Перейти к содержимому</a>
@@ -699,7 +844,9 @@ onUnmounted(() => {
 			:detail="routeDetail"
 			:navigation="navigation"
 			:create-label="english ? 'New instance' : 'Новая сборка'"
+			:side="look?.railSide === 'right' ? 'left' : 'right'"
 			@navigate="setPage"
+			@search="palette?.open()"
 			@console="openDebugConsole"
 		/>
 		<JavaRuntimeDialog
@@ -777,17 +924,20 @@ onUnmounted(() => {
 				/>
 				<LibraryPage
 					v-if="page === 'library'"
+					:view="look?.libraryView || 'grid'"
 					:detail="routeDetail"
 					:settings="snapshot.settings"
 					:account-name="activeAccount?.nickname || null"
 					:operations="operations"
+					@update:view="customize({ libraryView: $event })"
 					@open-log="packLogOpen = true"
 				/>
 				<ContentPage
 					v-else-if="page === 'content'"
+					v-model:filters-open="catalogFiltersOpen"
 					:detail="routeDetail"
 					:operations="operations"
-					:release-channel="snapshot.settings.release_channel || 'stable'"
+					:settings="snapshot.settings"
 				/>
 				<GalleryPage v-else-if="page === 'gallery'" />
 				<SkinsPage
@@ -838,6 +988,8 @@ onUnmounted(() => {
 						:autostart="autostart"
 						:autostart-available="autostartAvailable"
 						:still="still"
+						@save-look="saveLook"
+						@remove-look="removeLook"
 						@close="setPage('library')"
 						@save="saveSettings"
 						@toggle-autostart="toggleAutostart"
@@ -847,8 +999,19 @@ onUnmounted(() => {
 				</section>
 			</template>
 		</main>
+		<!-- ContentPage renders its filters here, in place of the news. -->
 		<aside
-			v-if="page !== 'settings'"
+			v-if="catalogOpen"
+			id="catalog-filters"
+			class="figma-news catalog-filters"
+			:class="{ 'compact-open': catalogFiltersOpen }"
+			aria-label="Фильтры каталога"
+			@keydown.esc="catalogFiltersOpen = false"
+		/>
+		<aside
+			v-else-if="
+				page !== 'settings' && ((page === 'library' && !!routeDetail) || look?.showNews !== false)
+			"
 			class="figma-news"
 			:class="{
 				'figma-pack-log': page === 'library' && !!routeDetail,
@@ -857,43 +1020,13 @@ onUnmounted(() => {
 			:aria-label="page === 'library' && routeDetail ? 'Журнал сборки' : 'Новости сообщества'"
 		>
 			<template v-if="page === 'library' && routeDetail">
-				<div class="figma-pack-log-controls">
-					<input
-						v-model="packLogSearch"
-						type="search"
-						aria-label="Поиск по журналу"
-						placeholder="Поиск"
-					/><span title="Журнал игры и операций сборки">Игра</span>
-					<button class="pack-log-close" aria-label="Закрыть журнал" @click="packLogOpen = false">
-						Закрыть
-					</button>
-				</div>
-				<div class="figma-pack-log-filters">
-					<button :class="{ selected: packLogFilter === 'all' }" @click="packLogFilter = 'all'">
-						Всё</button
-					><button
-						:class="{ selected: packLogFilter === 'errors' }"
-						@click="packLogFilter = 'errors'"
-					>
-						Ошибки</button
-					><button
-						:class="{ selected: packLogFilter === 'warnings' }"
-						@click="packLogFilter = 'warnings'"
-					>
-						Предупреждения</button
-					><button
-						:class="{ selected: packLogFilter === 'information' }"
-						@click="packLogFilter = 'information'"
-					>
-						Информация
-					</button>
-				</div>
-				<div class="figma-pack-log-lines" role="log" aria-label="Журнал сборки">
-					<AsciiBanner :version="version" mode="Minecraft" />
-					<p v-if="packLogError" role="alert">{{ packLogError }}</p>
-					<p v-for="(line, index) in visiblePackLogLines" :key="index">&gt; {{ line.text }}</p>
-					<p v-if="!packLogError && !visiblePackLogLines.length">&gt;_консоль</p>
-				</div>
+				<PackLog
+					:key="routeDetail"
+					:instance-id="routeDetail"
+					:operations="operations"
+					:version="version"
+					@close="packLogOpen = false"
+				/>
 			</template>
 			<template v-else>
 				<NewsFeed />
@@ -1131,6 +1264,16 @@ onUnmounted(() => {
 			:light="lightTheme"
 			:rich="look.performance === 'high'"
 		/>
+		<CommandPalette ref="palette" :commands="commands" />
+		<div v-if="dragging" class="drop-overlay" role="status">
+			<p>
+				{{
+					dropTarget
+						? `Отпустите, чтобы добавить файлы в «${dropTarget.name}»`
+						: 'Отпустите сборку .mrpack или .zip, чтобы импортировать её'
+				}}
+			</p>
+		</div>
 		<TooltipHost />
 		<ToastStack />
 	</div>

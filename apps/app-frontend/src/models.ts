@@ -9,6 +9,7 @@ export type Account = {
 	skin_provider: 'mojang' | 'ely_by' | 'fallback'
 }
 import type { Customization } from './customization'
+import type { SavedLook } from './looks'
 export type Settings = {
 	locale: 'ru'
 	theme: 'dark' | 'oled'
@@ -26,6 +27,9 @@ export type Settings = {
 	auto_updates: boolean
 	release_channel: 'stable' | 'beta'
 	customization: Customization
+	/** What the launcher window does after the game starts. */
+	launch_behavior: 'keep' | 'minimize' | 'hide'
+	looks: SavedLook[]
 }
 export type Snapshot = { accounts: Account[]; settings: Settings; data_dir: string }
 export type Skin = {

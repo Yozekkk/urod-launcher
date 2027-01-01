@@ -1855,7 +1855,7 @@ input[aria-invalid='true'] {
 	border-radius: 4px;
 }
 .operation-copy progress::-webkit-progress-value {
-	background: linear-gradient(90deg, var(--orange), var(--amber));
+	background: linear-gradient(90deg, var(--orange), var(--accent-secondary));
 	border-radius: 4px;
 }
 .library-empty-art {

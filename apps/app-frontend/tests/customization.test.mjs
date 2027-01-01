@@ -1,19 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { applyLook, makeLook, MAX_LOOKS, putLook, readLooks } from '../src/looks.ts'
 import {
 	applyCustomization,
 	defaults,
 	fields,
 	normalizeCustomization,
+	presets,
+	applyPreset,
+	randomLook,
 	validateCustomization,
 } from '../src/customization.ts'
 
 test('the panel omits obsolete home controls and options with their own settings', () => {
-	assert.equal(fields.length, 37)
-	assert.deepEqual(new Set(fields.map((field) => field.key)).size, 37)
+	assert.equal(fields.length, 49)
+	assert.deepEqual(new Set(fields.map((field) => field.key)).size, 49)
 	assert.deepEqual(
 		new Set(Object.keys(defaults).filter((key) => !fields.some((field) => field.key === key))),
-		new Set(['homeOrder', 'showServer', 'showNews', 'performance', 'newYear']),
+		new Set(['homeOrder', 'showServer', 'performance', 'newYear']),
 	)
 	assert.deepEqual(validateCustomization(JSON.parse(JSON.stringify(defaults))), defaults)
 	assert.deepEqual(normalizeCustomization({ theme: 'invalid' }), defaults)
@@ -78,10 +82,64 @@ test('all customization values survive validation and normalization together', (
 	changed.customBackground = 'data:image/png;base64,YWJj'
 	changed.homeOrder = 'server-first'
 	changed.showServer = false
-	changed.showNews = false
 	changed.performance = 'high'
 	changed.newYear = true
-	assert.equal(Object.keys(changed).length, 42)
+	assert.equal(Object.keys(changed).length, 53)
 	assert.deepEqual(validateCustomization(changed), changed)
 	assert.deepEqual(normalizeCustomization(changed), changed)
+})
+
+test('a higher animation speed makes animations shorter', () => {
+	const styles = new Map()
+	globalThis.document = {
+		documentElement: {
+			dataset: {},
+			style: { setProperty: (key, value) => styles.set(key, value) },
+			lang: '',
+		},
+	}
+	applyCustomization({ ...defaults, animationSpeed: 2 })
+	assert.equal(styles.get('--ui-motion'), '0.5')
+	applyCustomization({ ...defaults, animationSpeed: 0.5 })
+	assert.equal(styles.get('--ui-motion'), '2')
+})
+
+test('options that need another option say so', () => {
+	const idle = (key, value) => fields.find((field) => field.key === key).idle(value)
+	assert.ok(idle('accentCustom', defaults))
+	assert.equal(idle('accentCustom', { ...defaults, palette: 'custom' }), '')
+	assert.ok(idle('backgroundSize', { ...defaults, backgroundType: 'gradient' }))
+	assert.equal(idle('backgroundDim', { ...defaults, backgroundType: 'gradient' }), '')
+	assert.ok(idle('libraryColumns', { ...defaults, libraryView: 'list' }))
+})
+
+test('ready and random looks contain only valid values', () => {
+	for (const name of Object.keys(presets))
+		assert.doesNotThrow(() => validateCustomization(applyPreset(defaults, name)), name)
+	const current = { ...defaults, fontSize: 17, startPage: 'gallery', reducedMotion: true }
+	for (const value of [0, 0.3, 0.6, 0.999]) {
+		const look = randomLook(current, () => value)
+		assert.deepEqual(validateCustomization(look), look)
+		assert.equal(look.fontSize, 17)
+		assert.equal(look.startPage, 'gallery')
+		assert.equal(look.reducedMotion, true)
+	}
+})
+
+test('saved looks keep only changes, never the picture, and replace by name', () => {
+	const image = 'data:image/png;base64,YWJj'
+	const current = { ...defaults, palette: 'pink', customBackground: image, performance: 'low' }
+	const look = makeLook('  Вечер ', current)
+	assert.deepEqual(look, { name: 'Вечер', customization: { palette: 'pink' } })
+	const applied = applyLook({ ...defaults, customBackground: image, performance: 'high' }, look)
+	assert.equal(applied.palette, 'pink')
+	assert.equal(applied.customBackground, image)
+	assert.equal(applied.performance, 'high')
+	const replaced = putLook([look], { name: 'Вечер', customization: { palette: 'cyan' } })
+	assert.equal(replaced.length, 1)
+	assert.equal(replaced[0].customization.palette, 'cyan')
+	let looks = []
+	for (let index = 0; index < 30; index++) looks = putLook(looks, makeLook(`№${index}`, current))
+	assert.equal(looks.length, MAX_LOOKS)
+	assert.deepEqual(readLooks([look, null, { name: 5 }, { name: 'x' }]), [look])
 })

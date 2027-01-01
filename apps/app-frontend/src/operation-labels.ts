@@ -6,6 +6,7 @@ export function operationTitle(operation: string): string {
 		install_content: 'Устанавливаем моды',
 		install_modpack: 'Устанавливаем модпак',
 		update_content: 'Обновляем моды',
+		add_files: 'Добавляем файлы',
 		import_pack: 'Импортируем сборку',
 		install_edition: 'Устанавливаем сборку сообщества',
 		update_edition: 'Обновляем сборку сообщества',

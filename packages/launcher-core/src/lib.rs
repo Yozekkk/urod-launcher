@@ -1,19 +1,30 @@
 //! Transactional Urod installation engine, adapted from the upstream desktop backend.
 mod content;
+mod details;
 pub mod diagnostics;
 mod download;
 mod editions;
 mod files;
 mod instances;
 mod java;
+mod jvm_args;
+mod local_content;
+mod log_share;
+mod maintenance;
 mod minecraft;
 mod models;
+mod nbt;
 mod packs;
+mod prism;
 pub mod resources;
+mod servers;
 mod statistics;
+mod world_backups;
 mod worlds;
 pub use download::{DownloadManager, Operation};
+pub use maintenance::StorageUsage;
 pub use models::*;
+pub use servers::{Server, ServerStatus, ping_server};
 use sqlx::SqlitePool;
 pub use statistics::AccountStatistics;
 use std::{
@@ -22,6 +33,7 @@ use std::{
 	sync::{Arc, RwLock},
 };
 use tokio::sync::Mutex;
+pub use world_backups::WorldBackup;
 pub use worlds::{GameMode, World};
 
 #[derive(thiserror::Error, Debug)]
@@ -91,6 +103,7 @@ impl Engine {
 		.await?;
 		sqlx::query("CREATE TABLE IF NOT EXISTS launcher_content (id TEXT PRIMARY KEY, instance_id TEXT NOT NULL, data TEXT NOT NULL)").execute(&mut *tx).await?;
 		sqlx::query("CREATE TABLE IF NOT EXISTS launcher_manifests (instance_id TEXT PRIMARY KEY, data TEXT NOT NULL)").execute(&mut *tx).await?;
+		sqlx::query("CREATE TABLE IF NOT EXISTS launcher_instance_details (instance_id TEXT PRIMARY KEY, data TEXT NOT NULL)").execute(&mut *tx).await?;
 		sqlx::query(
 			"CREATE TABLE IF NOT EXISTS launcher_jobs (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
 		)

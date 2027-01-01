@@ -41,6 +41,7 @@ async fn install_and_launch_loader_1_21_1() {
 			window_height: None,
 			fullscreen: None,
 			java_path: None,
+			jvm_args: String::new(),
 		})
 		.await
 		.expect("create instance");

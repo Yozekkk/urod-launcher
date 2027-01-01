@@ -9,6 +9,7 @@ import LauncherPanel from './settings/LauncherPanel.vue'
 import PerformancePanel from './settings/PerformancePanel.vue'
 import SettingRow from './settings/SettingRow.vue'
 import SettingsSwitch from './settings/SettingsSwitch.vue'
+import StoragePanel from './settings/StoragePanel.vue'
 import UpdatesPanel from './settings/UpdatesPanel.vue'
 
 type Section =
@@ -33,6 +34,8 @@ const emit = defineEmits<{
 	toggleAutostart: []
 	about: []
 	restart: []
+	saveLook: [name: string]
+	removeLook: [name: string]
 }>()
 const settings = defineModel<Settings>({ required: true })
 const groups: {
@@ -329,6 +332,7 @@ async function openBackupFolder() {
 							<img src="/figma/d4b65.svg" alt="" />Открыть папку
 						</button>
 					</SettingRow>
+					<StoragePanel />
 					<p v-if="resourceMessage" class="settings-message" role="alert">{{ resourceMessage }}</p>
 				</div>
 				<LauncherPanel
@@ -356,7 +360,14 @@ async function openBackupFolder() {
 					v-model="settings.customization.performance"
 					:still="still"
 				/>
-				<AppearancePanel v-else v-model="settings" :still="still" />
+				<AppearancePanel
+					v-else
+					v-model="settings"
+					:still="still"
+					:busy="busy"
+					@save-look="emit('saveLook', $event)"
+					@remove-look="emit('removeLook', $event)"
+				/>
 			</Transition>
 		</div>
 	</section>

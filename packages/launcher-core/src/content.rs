@@ -1,8 +1,8 @@
 //! Public Modrinth metadata and dependency resolution use the upstream resolver.
 use crate::files::{Change, contained, safe_relative};
 use crate::{
-	ContentInstall, ContentUpdate, Engine, Error, InstalledContent, Operation, ProjectSummary,
-	Result, SearchRequest, SearchResult,
+	CategoryTag, ContentInstall, ContentUpdate, Engine, Error, InstalledContent, Operation,
+	ProjectSummary, Result, SearchRequest, SearchResult,
 };
 use modrinth_content_management::{
 	ContentMetadataProvider, ContentType, ResolutionPreferences, ResolveContentRequest, Version,
@@ -10,6 +10,8 @@ use modrinth_content_management::{
 use serde_json::Value;
 const API: &str = "https://api.modrinth.com/v2";
 const MAX_PROJECTS_PER_REQUEST: usize = 100;
+/// Keeps the search address well below common length limits of HTTP servers.
+const MAX_FILTER_VALUES: usize = 150;
 #[derive(Clone)]
 struct Provider {
 	downloads: crate::DownloadManager,
@@ -103,6 +105,57 @@ fn channel_allows(version: &Value, channel: &str) -> bool {
 	version["version_type"].as_str() == Some("release")
 		|| (channel == "beta" && version["version_type"].as_str() == Some("beta"))
 }
+/// Facets of the catalog's filter column. Inner lists are joined by OR, outer ones by AND.
+/// The combinations follow Modrinth's `packages/ui/src/utils/search.ts`
+/// (Copyright Rinth, Inc. and contributors, GPL-3.0-only).
+fn filter_facets(request: &SearchRequest) -> Result<Vec<Vec<String>>> {
+	let any = |field: &str, values: &[String]| {
+		values
+			.iter()
+			.map(|value| format!("{field}:{value}"))
+			.collect::<Vec<_>>()
+	};
+	let mut facets = vec![
+		any("versions", &request.game_versions),
+		any("categories", &request.loaders),
+	];
+	facets.extend(
+		any("categories", &request.categories)
+			.into_iter()
+			.map(|x| vec![x]),
+	);
+	for value in &request.excluded_categories {
+		facets.push(vec![format!("categories!={value}")]);
+	}
+	for id in &request.excluded_projects {
+		identifier(id)?;
+		facets.push(vec![format!("project_id!={id}")]);
+	}
+	let side = |name: &str| request.environments.iter().any(|value| value == name);
+	let sides: &[(&str, &[&str])] = match (side("client"), side("server")) {
+		(true, true) => &[
+			("client_side", &["required"]),
+			("server_side", &["required"]),
+		],
+		(true, false) => &[
+			("client_side", &["optional", "required"]),
+			("server_side", &["optional", "unsupported"]),
+		],
+		(false, true) => &[
+			("client_side", &["optional", "unsupported"]),
+			("server_side", &["optional", "required"]),
+		],
+		(false, false) => &[],
+	};
+	for (field, values) in sides {
+		facets.push(values.iter().map(|x| format!("{field}:{x}")).collect());
+	}
+	if request.open_source {
+		facets.push(vec!["open_source:true".into()]);
+	}
+	facets.retain(|group| !group.is_empty());
+	Ok(facets)
+}
 
 impl Engine {
 	pub async fn search(&self, request: SearchRequest) -> Result<SearchResult> {
@@ -110,19 +163,29 @@ impl Engine {
 			|| !["relevance", "downloads", "follows", "newest", "updated"]
 				.contains(&request.sort.as_str())
 			|| request.query.len() > 500
+			|| [
+				&request.game_versions,
+				&request.loaders,
+				&request.categories,
+				&request.excluded_categories,
+				&request.excluded_projects,
+			]
+			.iter()
+			.any(|values| values.len() > MAX_FILTER_VALUES)
 		{
 			return Err(Error::Invalid("invalid search request".into()));
 		}
 		let mut facets = vec![vec![format!("project_type:{}", request.kind)]];
-		if let Some(version) = request.game_version {
+		if let Some(version) = &request.game_version {
 			facets.push(vec![format!("versions:{version}")]);
 		}
-		if let Some(loader) = request.loader {
+		if let Some(loader) = &request.loader {
 			facets.push(vec![format!("categories:{loader}")]);
 		}
-		if let Some(category) = request.category {
+		if let Some(category) = &request.category {
 			facets.push(vec![format!("categories:{category}")]);
 		}
+		facets.extend(filter_facets(&request)?);
 		let mut url = reqwest::Url::parse(&format!("{API}/search"))
 			.map_err(|_| Error::Invalid("invalid API URL".into()))?;
 		url.query_pairs_mut()
@@ -184,7 +247,7 @@ impl Engine {
 		)
 		.await
 	}
-	pub async fn categories(&self, kind: &str) -> Result<Vec<String>> {
+	pub async fn categories(&self, kind: &str) -> Result<Vec<CategoryTag>> {
 		let tags: Vec<Value> = self
 			.read_json(&format!("{API}/tag/category"), "categories")
 			.await?;
@@ -194,7 +257,12 @@ impl Engine {
 				x["project_type"].as_str() == Some(kind)
 					&& x["header"].as_str() != Some("modloader")
 			})
-			.filter_map(|x| x["name"].as_str().map(str::to_owned))
+			.filter_map(|x| {
+				Some(CategoryTag {
+					name: x["name"].as_str()?.to_owned(),
+					header: x["header"].as_str().unwrap_or("categories").to_owned(),
+				})
+			})
 			.collect())
 	}
 	pub async fn content(&self, instance_id: &str) -> Result<Vec<InstalledContent>> {

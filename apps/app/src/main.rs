@@ -7,6 +7,7 @@ mod core_commands;
 mod dev_bridge;
 mod gallery;
 mod launcher_updates;
+mod library_commands;
 #[cfg(target_os = "linux")]
 mod linux_display;
 mod news;
@@ -242,33 +243,42 @@ async fn open_debug_console(window: tauri::WebviewWindow, app: tauri::AppHandle)
 	}
 	Ok(())
 }
-fn launcher_route(url: &url::Url) -> Option<&str> {
+/// Accepts a page of the launcher or `launch/<instance id>` from a desktop shortcut.
+fn launcher_route(url: &url::Url) -> Option<String> {
 	let host = url.host_str()?;
-	(url.scheme() == "urod"
-		&& [
-			"home", "library", "content", "accounts", "skins", "settings",
-		]
-		.contains(&host)
-		&& url.username().is_empty()
-		&& url.password().is_none()
-		&& url.port().is_none()
-		&& url.query().is_none()
-		&& url.fragment().is_none()
-		&& (url.path().is_empty() || url.path() == "/"))
-		.then_some(host)
+	if !["urod", "urodlauncher"].contains(&url.scheme())
+		|| !url.username().is_empty()
+		|| url.password().is_some()
+		|| url.port().is_some()
+		|| url.query().is_some()
+		|| url.fragment().is_some()
+	{
+		return None;
+	}
+	let path = url.path().trim_matches('/');
+	match host {
+		"home" | "library" | "content" | "accounts" | "skins" | "settings" if path.is_empty() => {
+			Some(host.into())
+		}
+		// The id is random, so a website cannot guess it and start the game.
+		"launch" => Some(format!("launch/{}", uuid::Uuid::parse_str(path).ok()?)),
+		_ => None,
+	}
 }
 #[tauri::command]
 fn initial_route(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<Option<String>> {
 	use tauri_plugin_deep_link::DeepLinkExt;
 	local(&window)?;
+	// A reload of the page must not start the game from the same link again.
+	static READ: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+	if READ.swap(true, std::sync::atomic::Ordering::SeqCst) {
+		return Ok(None);
+	}
 	let urls = app
 		.deep_link()
 		.get_current()
 		.map_err(|_| "Не удалось прочитать ссылку Urod".to_string())?;
-	Ok(urls.and_then(|urls| {
-		urls.iter()
-			.find_map(|url| launcher_route(url).map(str::to_owned))
-	}))
+	Ok(urls.and_then(|urls| urls.iter().find_map(launcher_route)))
 }
 #[tauri::command]
 async fn snapshot(
@@ -462,6 +472,9 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 			if let tauri::WindowEvent::Resized(_) = event {
 				set_page_visible(window, !window.is_minimized().unwrap_or(false));
 			}
+			if let tauri::WindowEvent::DragDrop(event) = event {
+				library_commands::handle_drag(window, event);
+			}
 			if let tauri::WindowEvent::CloseRequested { api, .. } = event {
 				if window.label() != "main" {
 					return;
@@ -581,6 +594,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		settings_commands::save_settings,
 		settings_commands::system_memory_budget,
 		settings_commands::save_customization,
+		settings_commands::save_looks,
 		skin_commands::skin,
 		skin_commands::skin_access,
 		skin_commands::skin_library_list,
@@ -650,6 +664,24 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		core_commands::core_check_edition_update,
 		core_commands::core_apply_edition_update,
 		core_commands::core_resume_edition_install,
+		library_commands::core_set_instance_details,
+		library_commands::core_servers,
+		library_commands::core_add_server,
+		library_commands::core_remove_server,
+		library_commands::core_ping_server,
+		library_commands::core_world_backups,
+		library_commands::core_backup_world,
+		library_commands::core_restore_world,
+		library_commands::core_delete_world,
+		library_commands::core_delete_world_backup,
+		library_commands::pick_content_files,
+		library_commands::core_add_files,
+		library_commands::core_find_untracked_content,
+		library_commands::core_share_log,
+		library_commands::core_storage_usage,
+		library_commands::core_empty_trash,
+		library_commands::core_clear_logs,
+		library_commands::core_create_shortcut,
 		launcher_updates::launcher_check_update,
 		launcher_updates::launcher_install_update,
 		account_commands::cancel_login,
@@ -676,6 +708,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		settings_commands::save_settings,
 		settings_commands::system_memory_budget,
 		settings_commands::save_customization,
+		settings_commands::save_looks,
 		skin_commands::skin,
 		skin_commands::skin_access,
 		skin_commands::skin_library_list,
@@ -745,6 +778,24 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 		core_commands::core_check_edition_update,
 		core_commands::core_apply_edition_update,
 		core_commands::core_resume_edition_install,
+		library_commands::core_set_instance_details,
+		library_commands::core_servers,
+		library_commands::core_add_server,
+		library_commands::core_remove_server,
+		library_commands::core_ping_server,
+		library_commands::core_world_backups,
+		library_commands::core_backup_world,
+		library_commands::core_restore_world,
+		library_commands::core_delete_world,
+		library_commands::core_delete_world_backup,
+		library_commands::pick_content_files,
+		library_commands::core_add_files,
+		library_commands::core_find_untracked_content,
+		library_commands::core_share_log,
+		library_commands::core_storage_usage,
+		library_commands::core_empty_trash,
+		library_commands::core_clear_logs,
+		library_commands::core_create_shortcut,
 		launcher_updates::launcher_check_update,
 		launcher_updates::launcher_install_update,
 		account_commands::cancel_login
@@ -784,10 +835,18 @@ mod boundary_tests {
 			"home", "library", "content", "accounts", "skins", "settings",
 		] {
 			let url = url::Url::parse(&format!("urod://{route}/")).expect("route URL");
-			assert_eq!(launcher_route(&url), Some(route));
+			assert_eq!(launcher_route(&url).as_deref(), Some(route));
 		}
+		let launch = "urodlauncher://launch/12345678-1234-4234-9234-123456789abc";
+		assert_eq!(
+			launcher_route(&url::Url::parse(launch).expect("launch URL")).as_deref(),
+			Some("launch/12345678-1234-4234-9234-123456789abc")
+		);
 		for value in [
 			"modrinth://library",
+			"urodlauncher://launch",
+			"urodlauncher://launch/../settings",
+			"urodlauncher://launch/12345678-1234-4234-9234-123456789abc?x=1",
 			"urod://hosting",
 			"urod://content/install",
 			"urod://accounts?code=secret",

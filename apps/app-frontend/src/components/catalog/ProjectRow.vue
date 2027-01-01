@@ -1,211 +1,271 @@
+<!--
+	Card of the catalog. Its grid (icon, text, actions, tags, statistics) follows Modrinth's
+	packages/ui/src/components/project/card/ProjectCard.vue
+	(Copyright Rinth, Inc. and contributors, GPL-3.0-only). Rewritten for UrodLauncher in December 2026.
+-->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { Calendar, Download, Globe, Heart, History } from 'lucide-vue-next'
 import type { SearchHit } from '../../game-api'
+import type { InstallState } from '../../catalog/installs'
+import { cardTags, environmentOf, isLoaderTag, tagName } from '../../catalog/tags'
 import { relativeTime } from '../../relative-time'
 import { formatCount } from '../../routes'
-import AppIcon from '../AppIcon.vue'
-import MenuIcon from '../ui/MenuIcon.vue'
+import { vTooltip } from '../../tooltip'
+import InstallButton from './InstallButton.vue'
+import TagIcon from './TagIcon.vue'
 
 const props = defineProps<{
 	hit: SearchHit
 	href: string
-	busy: boolean
-	installed: boolean
-	gameVersion: string
+	state: InstallState
+	/** A target instance is selected, so the main button installs without questions. */
+	direct: boolean
+	hideLoaders: boolean
+	/** Shows the publication date instead of the last update. */
+	published: boolean
 }>()
-const emit = defineEmits<{ install: [] }>()
+const emit = defineEmits<{ install: []; choose: [] }>()
 const broken = ref(false)
 const dates = new Intl.DateTimeFormat('ru', { dateStyle: 'long' })
-const updated = computed(() => relativeTime(props.hit.date_modified))
-const version = computed(() =>
-	props.hit.versions.includes(props.gameVersion)
-		? props.gameVersion
-		: props.hit.versions[props.hit.versions.length - 1],
+const environment = computed(() =>
+	['mod', 'modpack'].includes(props.hit.project_type) ? environmentOf(props.hit) : null,
 )
+const tags = computed(() => cardTags(props.hit, props.hideLoaders, environment.value ? 4 : 5))
+const date = computed(() => {
+	const value = (props.published && props.hit.date_created) || props.hit.date_modified
+	const text = relativeTime(value)
+	return text && { text, full: dates.format(new Date(value)) }
+})
 </script>
 
 <template>
-	<article class="project-row">
-		<a :href="href" class="project-row-icon" tabindex="-1" aria-hidden="true">
+	<article class="project-card">
+		<a :href="href" class="project-card-icon" tabindex="-1" aria-hidden="true">
 			<img
 				v-if="hit.icon_url?.startsWith('https://') && !broken"
 				:src="hit.icon_url"
-				width="53"
-				height="53"
+				width="72"
+				height="72"
 				alt=""
 				loading="lazy"
 				@error="broken = true"
 			/>
 			<span v-else>{{ hit.title.slice(0, 1).toUpperCase() }}</span>
 		</a>
-		<div class="project-row-copy">
-			<p>
+		<div class="project-card-info">
+			<h2>
 				<a :href="href">{{ hit.title }}</a
-				><small>by {{ hit.author }}</small>
-			</p>
-			<p class="project-row-description">{{ hit.description }}</p>
-			<p class="project-row-tags">
-				<span v-if="version" :title="hit.versions.join(', ')">{{ version }}</span
-				><span v-for="tag in hit.categories.slice(0, 3)" :key="tag">{{ tag }}</span>
-			</p>
+				><small>от {{ hit.author }}</small>
+			</h2>
+			<p>{{ hit.description }}</p>
 		</div>
-		<div class="project-row-side">
-			<button :class="{ installed }" :disabled="busy || installed" @click="emit('install')">
-				<AppIcon v-if="installed" name="check" :size="11" />{{
-					installed ? 'Установлено' : '+ Установить'
-				}}
-			</button>
-			<small :title="`${hit.downloads.toLocaleString('ru')} загрузок`"
-				><MenuIcon name="download" :size="10" />{{ formatCount(hit.downloads) }}</small
+		<ul class="project-card-tags" aria-label="Категории">
+			<li v-if="environment">
+				<Globe v-if="environment.icon === 'both'" :size="12" aria-hidden="true" /><TagIcon
+					v-else
+					:name="environment.icon"
+					:size="12"
+				/>{{ environment.text }}
+			</li>
+			<li v-for="tag in tags.shown" :key="tag">
+				<TagIcon v-if="isLoaderTag(tag)" :name="tag" :size="12" />{{ tagName(tag) }}
+			</li>
+			<li v-if="tags.rest.length" v-tooltip="tags.rest.map(tagName).join(', ')" class="more">
+				+{{ tags.rest.length }}
+			</li>
+		</ul>
+		<div class="project-card-stats">
+			<span v-tooltip="`${hit.downloads.toLocaleString('ru')} загрузок`"
+				><Download :size="14" aria-label="Загрузки" />{{ formatCount(hit.downloads) }}</span
 			>
-			<small v-if="updated" :title="dates.format(new Date(hit.date_modified))"
-				><MenuIcon name="restore" :size="10" />{{ updated }}</small
+			<span
+				v-if="hit.follows !== undefined"
+				v-tooltip="`${hit.follows.toLocaleString('ru')} подписчиков`"
+				><Heart :size="14" aria-label="Подписчики" />{{ formatCount(hit.follows) }}</span
+			>
+			<span v-if="date" v-tooltip="`${published ? 'Опубликован' : 'Обновлён'} ${date.full}`"
+				><component
+					:is="published ? Calendar : History"
+					:size="14"
+					:aria-label="published ? 'Опубликован' : 'Обновлён'"
+				/>{{ date.text }}</span
 			>
 		</div>
+		<InstallButton
+			class="project-card-actions"
+			:state="state"
+			:title="hit.title"
+			:choice="direct"
+			@install="emit('install')"
+			@choose="emit('choose')"
+		/>
 	</article>
 </template>
 
 <style scoped>
-.project-row {
+.project-card {
 	position: relative;
 	display: grid;
-	grid-template-columns: 53px minmax(0, 1fr) auto;
-	align-items: center;
-	gap: 9px 12px;
-	min-height: 80px;
-	padding: 12px 14px;
-	border: 1px solid transparent;
-	border-radius: calc(10px * var(--ui-round, 1));
+	grid-template:
+		'icon info stats actions' 1fr
+		'icon tags stats actions' auto / 72px minmax(0, 1fr) auto 52px;
+	gap: 8px 16px;
+	padding: 16px;
+	border: calc(1px * var(--ui-line, 1)) solid var(--figma-border);
+	border-radius: calc(16px * var(--ui-round, 1));
 	background: var(--figma-control);
 	transition:
 		background-color var(--motion-base),
 		border-color var(--motion-base);
 }
-.project-row:hover,
-.project-row:focus-within {
-	border-color: var(--figma-border);
+.project-card:hover {
 	background: var(--tone-raised);
 }
-.project-row-icon {
+.project-card-icon {
 	display: grid;
+	grid-area: icon;
 	place-items: center;
-	width: 53px;
-	height: 53px;
-	border-radius: calc(10px * var(--ui-round, 1));
+	align-self: center;
+	width: 72px;
+	height: 72px;
+	border-radius: calc(12px * var(--ui-round, 1));
 	background: var(--figma-border);
 	color: var(--figma-muted);
-	font-size: calc(20px * var(--ui-text, 1));
+	font-size: calc(26px * var(--ui-text, 1));
 	overflow: hidden;
 }
-.project-row-icon img {
+.project-card-icon img {
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
 }
-.project-row-copy {
+.project-card-info {
+	grid-area: info;
 	min-width: 0;
 }
-.project-row p {
-	margin: 0;
-}
-.project-row-copy > p:first-child {
+h2 {
 	display: flex;
 	align-items: baseline;
-	gap: 7px;
+	gap: 8px;
+	margin: 0;
+	font-size: calc(16px * var(--ui-text, 1));
+	font-weight: 500;
+	line-height: 1.25;
 	white-space: nowrap;
 }
-.project-row-copy a {
+h2 a,
+h2 small {
 	overflow: hidden;
-	font-size: calc(14px * var(--ui-text, 1));
 	text-overflow: ellipsis;
 }
-/* The title link covers the whole row; the install button stays above it. */
-.project-row-copy a::after {
+h2 a {
+	color: var(--figma-text);
+}
+h2 small {
+	flex: 0 1 auto;
+	min-width: 40px;
+	color: var(--figma-muted);
+	font-size: calc(12px * var(--ui-text, 1));
+	font-weight: 400;
+}
+/* The title link covers the whole card; buttons and hints stay above it. */
+h2 a::after {
 	position: absolute;
 	inset: 0;
-	border-radius: calc(10px * var(--ui-round, 1));
+	border-radius: calc(16px * var(--ui-round, 1));
 	content: '';
 }
-.project-row-copy a:focus-visible {
+h2 a:focus-visible {
 	outline: none;
 }
-.project-row-copy a:focus-visible::after {
+h2 a:focus-visible::after {
 	outline: 2px solid var(--figma-accent);
 }
-.project-row small {
-	color: var(--figma-muted);
-	font-size: calc(10px * var(--ui-text, 1));
-}
-.project-row-description {
-	margin-top: 2px !important;
+.project-card-info p {
+	display: -webkit-box;
+	margin: 4px 0 0;
 	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	color: var(--figma-text-soft);
+	font-size: calc(12px * var(--ui-text, 1));
+	/* Two lines are reserved, so every card has the same height. */
+	min-height: 2.8em;
+	line-height: 1.4;
+	opacity: 0.8;
+	overflow-wrap: anywhere;
+}
+.project-card-actions {
+	position: relative;
+	z-index: 1;
+	grid-area: actions;
+	align-self: center;
+}
+.project-card-stats {
+	display: grid;
+	grid-area: stats;
+	align-content: center;
+	gap: 8px;
+	width: 136px;
 	color: var(--figma-muted);
-	font-size: calc(11px * var(--ui-text, 1));
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	font-size: calc(12px * var(--ui-text, 1));
+	font-variant-numeric: tabular-nums;
 }
-.project-row-tags {
-	display: flex;
-	gap: 5px;
-	margin-top: 5px !important;
-	overflow: hidden;
-}
-.project-row-tags span {
-	flex: none;
-	padding: 1px 7px;
-	border-radius: calc(6px * var(--ui-round, 1));
-	background: var(--tone-raised);
-	color: var(--figma-muted);
-	font-size: calc(9px * var(--ui-text, 1));
-	line-height: 14px;
-}
-.project-row-side {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-end;
-	gap: 3px;
-}
-.project-row-side small {
-	display: flex;
-	align-items: center;
-	gap: 5px;
-	white-space: nowrap;
-}
-.project-row-side button {
+.project-card-stats span {
 	position: relative;
 	z-index: 1;
 	display: flex;
 	align-items: center;
+	justify-self: start;
+	gap: 8px;
+	white-space: nowrap;
+}
+.project-card-stats svg {
+	flex: none;
+}
+.project-card-tags {
+	display: flex;
+	grid-area: tags;
+	flex-wrap: wrap;
 	gap: 4px;
-	min-height: 23px;
-	margin-bottom: 3px;
-	padding: 0 11px;
-	border: 1px solid var(--figma-accent);
-	border-radius: calc(8px * var(--ui-round, 1));
-	background: transparent;
-	color: var(--figma-accent);
-	font:
-		400 calc(10px * var(--ui-text, 1)) var(--ui-font),
-		sans-serif;
-	cursor: pointer;
-	transition:
-		background-color var(--motion-base),
-		color var(--motion-base),
-		transform var(--motion-base);
+	align-self: end;
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
-.project-row-side button:hover:not(:disabled) {
-	background: var(--figma-accent);
-	color: #fff;
-}
-.project-row-side button:active:not(:disabled) {
-	transform: scale(0.96);
-}
-.project-row-side button:disabled {
-	opacity: 0.6;
-}
-.project-row-side button.installed {
-	border-color: var(--figma-border);
+.project-card-tags li {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 8px;
+	border: calc(1px * var(--ui-line, 1)) solid var(--figma-border);
+	border-radius: calc(20px * var(--ui-round, 1));
+	background: var(--tone-raised);
 	color: var(--figma-muted);
-	opacity: 1;
+	font-size: calc(11px * var(--ui-text, 1));
+	line-height: 1.4;
+	white-space: nowrap;
+}
+.project-card-tags .more {
+	position: relative;
+	z-index: 1;
+}
+@container catalog (max-width: 620px) {
+	.project-card {
+		grid-template:
+			'icon info actions' auto
+			'tags tags tags' auto
+			'stats stats stats' auto / 56px minmax(0, 1fr) auto;
+	}
+	.project-card-icon {
+		width: 56px;
+		height: 56px;
+	}
+	.project-card-stats {
+		display: flex;
+		gap: 16px;
+		width: auto;
+	}
 }
 </style>

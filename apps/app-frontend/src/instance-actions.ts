@@ -1,5 +1,11 @@
 import { inject, ref, shallowRef, type InjectionKey } from 'vue'
-import { displayError, gameApi, type CreateInstance, type Instance } from './game-api.ts'
+import {
+	displayError,
+	gameApi,
+	type CreateInstance,
+	type Instance,
+	type LaunchTarget,
+} from './game-api.ts'
 import type { GameOperations } from './game-operations.ts'
 import type { InstanceMenuAction } from './instance-menu.ts'
 import type { LibraryStore } from './library-store.ts'
@@ -7,7 +13,7 @@ import { isReady } from './library-view.ts'
 import type { Settings } from './models.ts'
 import { parseLauncherRoute } from './routes.ts'
 
-export type ManageAction = 'rename' | 'duplicate' | 'delete' | 'configure'
+export type ManageAction = 'rename' | 'duplicate' | 'delete' | 'configure' | 'details'
 export type InstanceDialogs = {
 	openCreate: () => void
 	openManage: (instance: Instance, action: ManageAction) => void
@@ -31,6 +37,7 @@ export function requestFor(instance: Instance, name: string): CreateInstance {
 		window_height: instance.window_height,
 		fullscreen: instance.fullscreen,
 		java_path: instance.java_path,
+		jvm_args: instance.jvm_args || '',
 	}
 }
 
@@ -57,6 +64,13 @@ export function createInstanceActions(context: Context) {
 			busy.value = false
 		}
 	}
+	async function play(instance: Instance, target: LaunchTarget | null = null) {
+		if (!context.accountName()) {
+			error.value = 'Добавьте или выберите активный аккаунт на странице «Аккаунты».'
+			return false
+		}
+		return run(() => gameApi.launch(instance.id, target), 'Minecraft запущен')
+	}
 	async function installOrPlay(instance: Instance) {
 		if (instance.status === 'running')
 			return run(() => gameApi.stop(instance.id), 'Игра остановлена')
@@ -71,11 +85,7 @@ export function createInstanceActions(context: Context) {
 						: gameApi.installGame(instance.id)),
 				),
 			)
-		if (!context.accountName()) {
-			error.value = 'Добавьте или выберите активный аккаунт на странице «Аккаунты».'
-			return false
-		}
-		return run(() => gameApi.launch(instance.id), 'Minecraft запущен')
+		return play(instance)
 	}
 	async function repair(instance: Instance) {
 		if (instance.status !== 'ready' || instance.kind === 'official' || isBusy(instance.id)) return
@@ -84,9 +94,10 @@ export function createInstanceActions(context: Context) {
 			'Проверка файлов запущена',
 		)
 	}
-	async function importPack() {
+	/** `dropped` is a file that the player released over the window; otherwise a dialog opens. */
+	async function importPack(dropped?: string) {
 		await run(async () => {
-			const path = await gameApi.pickImport()
+			const path = dropped || (await gameApi.pickImport())
 			if (!path) return
 			const result = await gameApi.importPack(path, '')
 			location.hash = `/library/${result.id}`
@@ -100,6 +111,29 @@ export function createInstanceActions(context: Context) {
 			context.notify('Экспорт завершён')
 		})
 	}
+	async function addFiles(instance: Instance, dropped?: string[]) {
+		await run(async () => {
+			const paths = dropped || (await gameApi.pickContentFiles())
+			if (paths.length) await operations.track(await gameApi.addFiles(instance.id, paths))
+		})
+	}
+	const toggleFavorite = (instance: Instance) =>
+		run(() =>
+			gameApi.setDetails(instance.id, {
+				favorite: !instance.favorite,
+				group: instance.group || null,
+				notes: instance.notes || '',
+			}),
+		)
+	const createShortcut = (instance: Instance) =>
+		run(
+			async () => {
+				const name = await gameApi.createShortcut(instance.id)
+				context.notify(`Ярлык «${name}» сохранён на рабочем столе`)
+			},
+			'',
+			false,
+		)
 	const chooseIcon = (instance: Instance) => run(() => gameApi.pickIcon(instance.id))
 	const openFolder = (instance: Instance) => run(() => gameApi.openFolder(instance.id), '', false)
 	async function remove(instance: Instance) {
@@ -120,6 +154,9 @@ export function createInstanceActions(context: Context) {
 			content: () => (location.hash = `/content?instance=${instance.id}`),
 			configure: () => manage(instance, 'configure'),
 			rename: () => manage(instance, 'rename'),
+			favorite: () => toggleFavorite(instance),
+			details: () => manage(instance, 'details'),
+			shortcut: () => createShortcut(instance),
 			icon: () => chooseIcon(instance),
 			folder: () => openFolder(instance),
 			duplicate: () => manage(instance, 'duplicate'),
@@ -134,9 +171,11 @@ export function createInstanceActions(context: Context) {
 		dialogs,
 		isBusy,
 		run,
+		play,
 		installOrPlay,
 		repair,
 		importPack,
+		addFiles,
 		exportPack,
 		chooseIcon,
 		openFolder,

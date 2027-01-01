@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import AppIcon from './AppIcon.vue'
 import MenuIcon from './ui/MenuIcon.vue'
 import SelectMenu from './ui/SelectMenu.vue'
@@ -10,18 +10,45 @@ import {
 	defaults,
 	fields,
 	presets,
+	randomLook,
 	sections,
 	validateCustomization,
 	type Customization,
 	type Field,
 } from '../customization'
+import { applyLook, MAX_LOOKS, type SavedLook } from '../looks'
 const model = defineModel<Customization>({ required: true })
-defineProps<{ still: boolean }>()
+defineProps<{ still: boolean; busy: boolean; looks: SavedLook[] }>()
+const emit = defineEmits<{ saveLook: [name: string]; removeLook: [name: string] }>()
+const query = ref('')
+const lookName = ref('')
+/** Sections with the options that match the search; without a query the panel stays as it was. */
+const shownSections = computed(() => {
+	const text = query.value.trim().toLocaleLowerCase('ru')
+	return sections
+		.map((section) => ({
+			...section,
+			fields: section.fields.filter((field) =>
+				`${field.label} ${section.title}`.toLocaleLowerCase('ru').includes(text),
+			),
+		}))
+		.filter((section) => section.fields.length)
+})
+function storeLook() {
+	const name = lookName.value.trim()
+	if (!name) return
+	emit('saveLook', name)
+	lookName.value = ''
+}
 const selectedPreset = computed(() => currentPreset(model.value))
 const presetDetails: Record<string, string> = {
 	Обычная: 'Тёмная тема с красным акцентом.',
 	Город: 'Градиентный фон ночного города.',
 	Минимализм: 'Контурные карточки и меньше движения.',
+	Лес: 'Зелёный акцент, лесной градиент и узор из блоков.',
+	Незер: 'Янтарный акцент и отсвет лавы.',
+	Край: 'Фиолетовый акцент, звёздный узор и стеклянные карточки.',
+	Океан: 'Бирюзовый акцент, глубокая вода и стеклянные карточки.',
 	Светлая: 'Светлые панели и синий акцент.',
 	Новогодняя: 'Зимние цвета, снег, снежки и Дед Мороз. Остальные настройки сохраняются.',
 }
@@ -43,6 +70,28 @@ const optionNames: Record<string, string> = {
 	graphite: 'Графит',
 	city: 'Город',
 	ember: 'Жар',
+	sunset: 'Закат',
+	forest: 'Лес',
+	ocean: 'Океан',
+	aurora: 'Северное сияние',
+	nether: 'Незер',
+	end: 'Край',
+	green: 'Зелёная',
+	amber: 'Янтарная',
+	cyan: 'Бирюзовая',
+	pink: 'Розовая',
+	dots: 'Точки',
+	grid: 'Сетка',
+	stripes: 'Полосы',
+	blocks: 'Блоки',
+	list: 'Список',
+	rounded: 'Скруглённые',
+	square: 'Квадратные',
+	circle: 'Круглые',
+	library: 'Библиотека',
+	content: 'Каталог',
+	gallery: 'Галерея',
+	accounts: 'Аккаунты',
 	cover: 'Заполнить',
 	contain: 'Уместить',
 	center: 'По центру',
@@ -70,7 +119,17 @@ const optionNames: Record<string, string> = {
 	ru: 'Русский',
 	en: 'English',
 }
-function optionLabel(option: string) {
+/** The same stored word can mean different things in different options. */
+const fieldOptionNames: Record<string, string> = {
+	'cardStyle:solid': 'Сплошной',
+	'hoverStyle:none': 'Без эффекта',
+	'pageTransition:none': 'Без перехода',
+	'backgroundPattern:none': 'Без узора',
+	'libraryView:compact': 'Мелкая сетка',
+}
+function optionLabel(option: string, key: string) {
+	if (model.value.language !== 'en' && fieldOptionNames[`${key}:${option}`])
+		return fieldOptionNames[`${key}:${option}`]!
 	return model.value.language === 'en' ? option : optionNames[option] || option
 }
 function update(field: Field, value: string | boolean) {
@@ -161,6 +220,7 @@ function uploadBackground(event: Event) {
 			}}
 		</p>
 		<div class="customization-presets">
+			<button class="settings-button" @click="model = randomLook(model)">Случайное</button>
 			<button class="settings-button" @click="exportJson">Экспорт JSON</button>
 			<label class="settings-button"
 				>Импорт JSON<input
@@ -172,15 +232,76 @@ function uploadBackground(event: Event) {
 			/></label>
 		</div>
 		<p v-if="error" role="alert" class="customization-error">{{ error }}</p>
-		<details v-for="section in sections" :key="section.title" class="customization-group">
+		<div class="customization-own">
+			<h3>Свои оформления</h3>
+			<ul v-if="looks.length">
+				<li v-for="look in looks" :key="look.name">
+					<button class="settings-button" @click="model = applyLook(model, look)">
+						{{ look.name }}</button
+					><button
+						class="customization-reset"
+						:aria-label="`Удалить оформление ${look.name}`"
+						title="Удалить оформление"
+						:disabled="busy"
+						@click="emit('removeLook', look.name)"
+					>
+						<AppIcon name="close" :size="14" />
+					</button>
+				</li>
+			</ul>
+			<form @submit.prevent="storeLook">
+				<input
+					v-model="lookName"
+					class="settings-input"
+					maxlength="40"
+					aria-label="Название оформления"
+					placeholder="Название, например «Вечер»"
+				/><button
+					class="settings-button"
+					:disabled="
+						busy ||
+						!lookName.trim() ||
+						(looks.length >= MAX_LOOKS && !looks.some((look) => look.name === lookName.trim()))
+					"
+				>
+					Сохранить текущее
+				</button>
+			</form>
+			<p>Своё фоновое изображение в оформление не входит. То же название заменит прежнее.</p>
+		</div>
+		<input
+			v-model="query"
+			type="search"
+			class="settings-input customization-search"
+			aria-label="Поиск параметра"
+			placeholder="Поиск параметра"
+		/>
+		<p v-if="!shownSections.length" role="status" class="customization-hint">
+			Такого параметра нет.
+		</p>
+		<details
+			v-for="section in shownSections"
+			:key="section.title"
+			class="customization-group"
+			:open="!!query.trim() || undefined"
+		>
 			<summary>{{ section.title }}</summary>
-			<div v-for="field in section.fields" :key="field.key" class="customization-row">
-				<label :for="`custom-${field.key}`">{{ field.label }}</label>
+			<div
+				v-for="field in section.fields"
+				:key="field.key"
+				class="customization-row"
+				:class="{ idle: field.idle?.(model) }"
+			>
+				<label :for="`custom-${field.key}`"
+					>{{ field.label }}<small v-if="field.idle?.(model)">{{ field.idle(model) }}</small></label
+				>
 				<SelectMenu
 					v-if="field.kind === 'select'"
 					:label="field.label"
 					:model-value="String(model[field.key])"
-					:options="field.options!.map((value) => ({ value, label: optionLabel(value) }))"
+					:options="
+						field.options!.map((value) => ({ value, label: optionLabel(value, field.key) }))
+					"
 					@update:model-value="update(field, $event)"
 				/>
 				<span v-else-if="field.kind === 'range'" class="settings-range">
@@ -328,6 +449,51 @@ function uploadBackground(event: Event) {
 	gap: 12px;
 	min-height: 42px;
 	font-size: calc(13px * var(--ui-text, 1));
+}
+.customization-row label > small {
+	display: block;
+	color: var(--figma-muted);
+	font-size: calc(11px * var(--ui-text, 1));
+}
+.customization-row.idle > :nth-child(2) {
+	opacity: 0.45;
+}
+.customization-search {
+	width: 100%;
+	margin-bottom: 12px;
+}
+.customization-own {
+	margin-bottom: 18px;
+}
+.customization-own h3 {
+	margin: 0 0 8px;
+	font-size: calc(14px * var(--ui-text, 1));
+	font-weight: 500;
+}
+.customization-own ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+	margin: 0 0 10px;
+	padding: 0;
+	list-style: none;
+}
+.customization-own li {
+	display: flex;
+	align-items: center;
+}
+.customization-own form {
+	display: flex;
+	gap: 8px;
+}
+.customization-own form input {
+	flex: 1;
+	min-width: 0;
+}
+.customization-own p {
+	margin: 6px 0 0;
+	color: var(--figma-muted);
+	font-size: calc(12px * var(--ui-text, 1));
 }
 .customization-row > :nth-child(2) {
 	justify-self: end;

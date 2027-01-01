@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '../AppIcon.vue'
+import MenuIcon from '../ui/MenuIcon.vue'
 import SelectMenu from '../ui/SelectMenu.vue'
+import { vTooltip } from '../../tooltip'
 import { loaderNames } from '../../game-api'
 import { useInstanceActions } from '../../instance-actions'
 import { library } from '../../library-store'
@@ -16,6 +18,13 @@ import {
 } from '../../library-view'
 
 const filter = defineModel<LibraryFilter>({ required: true })
+/** Grid, list or compact tiles; the choice is a saved personal setting. */
+const view = defineModel<string>('view', { required: true })
+const views = [
+	{ value: 'grid', label: 'Сетка', icon: 'grid' },
+	{ value: 'list', label: 'Список', icon: 'list' },
+	{ value: 'compact', label: 'Мелкая сетка', icon: 'tiles' },
+]
 const { busy, create, importPack } = useInstanceActions()
 // Only values that exist in the library are offered, so a filter can never be empty by design.
 const loaders = computed(() => [
@@ -53,7 +62,7 @@ function reset() {
 			>
 				+ Новая Сборка
 			</button>
-			<button class="library-import" :disabled="busy" @click="importPack">Импорт .mrpack</button>
+			<button class="library-import" :disabled="busy" @click="importPack()">Импорт</button>
 		</div>
 		<div class="library-filters" aria-label="Сортировка и фильтры">
 			<SelectMenu v-model="filter.sort" label="Сортировка" :options="librarySorts" />
@@ -70,6 +79,19 @@ function reset() {
 					<AppIcon name="close" :size="12" />Сбросить
 				</button>
 			</Transition>
+			<div class="library-views" role="group" aria-label="Вид библиотеки">
+				<button
+					v-for="entry in views"
+					:key="entry.value"
+					v-tooltip="entry.label"
+					:class="{ selected: view === entry.value }"
+					:aria-label="entry.label"
+					:aria-pressed="view === entry.value"
+					@click="view = entry.value"
+				>
+					<MenuIcon :name="entry.icon" :size="15" />
+				</button>
+			</div>
 		</div>
 	</div>
 </template>

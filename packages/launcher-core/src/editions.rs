@@ -151,6 +151,7 @@ impl Engine {
 				window_height: None,
 				fullscreen: None,
 				java_path: None,
+				jvm_args: String::new(),
 			})
 			.await?;
 		instance.kind = "official".into();

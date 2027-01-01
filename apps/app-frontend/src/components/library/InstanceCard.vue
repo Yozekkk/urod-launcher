@@ -5,7 +5,7 @@ import InstanceIcon from '../InstanceIcon.vue'
 import { loaderNames, statusLabel, type Instance } from '../../game-api'
 import { useInstanceActions } from '../../instance-actions'
 import { useInstanceMenu } from '../../instance-menu-host'
-import { isReady, modCountLabel } from '../../library-view'
+import { isReady, modCountLabel, playtimeLabel } from '../../library-view'
 import type { OfficialUpdateStatus } from '../../models'
 
 const props = defineProps<{
@@ -41,11 +41,14 @@ const badge = computed(() => {
 	return null
 })
 const dates = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short', year: 'numeric' })
+const playtime = computed(() => playtimeLabel(props.instance.played_ms))
 const hint = computed(() => {
 	const played = props.instance.last_played
 		? `последний запуск ${dates.format(new Date(props.instance.last_played * 1000))}`
 		: 'ещё не запускалась'
-	return `${props.instance.name} — ${statusLabel(props.instance.status).toLocaleLowerCase('ru')}, ${played}`
+	return `${props.instance.name} — ${statusLabel(props.instance.status).toLocaleLowerCase('ru')}, ${played}${
+		playtime.value ? `, в игре ${playtime.value}` : ''
+	}${props.instance.notes ? `\n${props.instance.notes}` : ''}`
 })
 </script>
 
@@ -59,13 +62,26 @@ const hint = computed(() => {
 			<div class="instance-cover">
 				<InstanceIcon :src="instance.icon" cover />
 			</div>
-			<h2>{{ instance.name }}</h2>
+			<h2>
+				<svg
+					v-if="instance.favorite"
+					class="instance-favorite"
+					viewBox="0 0 24 24"
+					role="img"
+					aria-label="В избранном"
+				>
+					<path
+						d="m12 2.6 2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9Z"
+					/></svg
+				>{{ instance.name }}
+			</h2>
 			<p>
 				<span class="instance-version"
 					>{{ loaderNames[instance.loader] }} {{ instance.game_version }}</span
 				><span v-if="instance.mod_count" class="instance-mod-count">{{
 					modCountLabel(instance.mod_count)
-				}}</span>
+				}}</span
+				><span v-if="playtime" class="instance-playtime">{{ playtime }}</span>
 			</p>
 		</a>
 		<span v-if="badge" class="instance-badge" :class="badge.tone">{{ badge.text }}</span>

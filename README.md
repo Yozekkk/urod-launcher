@@ -2,37 +2,37 @@
 <p align="center"><img src=".github/readme/banner.png" alt="UrodLauncher — Minecraft-лаунчер Города Уродов" width="1200"></p>
 <p align="center"><strong>Сборки Minecraft, моды, миры и скриншоты в одном приложении.</strong></p>
 <p align="center">
-  <a href="https://github.com/Yozekkk/urod-launcher/releases/tag/v3.0.0-pre-release"><img src="https://img.shields.io/badge/Windows-3.0.0_Pre--Release-c12926" alt="Windows 3.0.0 Pre-Release"></a>
+  <a href="https://github.com/Yozekkk/urod-launcher/releases/tag/v3.0.1-pre-release"><img src="https://img.shields.io/badge/Windows-3.0.1_Pre--Release-c12926" alt="Windows 3.0.1 Pre-Release"></a>
   <a href="https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release"><img src="https://img.shields.io/badge/Linux-2.0.0_Pre--Release-333333" alt="Linux 2.0.0 Pre-Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-c12926" alt="GPL-3.0-only"></a>
   <a href="https://youtu.be/nso4jCQ3geQ"><img src="https://img.shields.io/badge/YouTube-промо_2.9.9-c12926?logo=youtube&logoColor=white" alt="Проморолик 2.9.9 на YouTube"></a>
 </p>
-<p align="center"><a href="README.en.md">English</a> · <a href="docs/RELEASE_NOTES_3.0.0.md">Что нового в 3.0.0</a> · <a href="docs/README.md">Документация</a> · <a href="https://github.com/Yozekkk/urod-launcher/issues">Сообщить об ошибке</a></p>
+<p align="center"><a href="README.en.md">English</a> · <a href="docs/RELEASE_NOTES_3.0.1.md">Что нового в 3.0.1</a> · <a href="docs/README.md">Документация</a> · <a href="https://github.com/Yozekkk/urod-launcher/issues">Сообщить об ошибке</a></p>
 
 UrodLauncher — открытый Minecraft-лаунчер Города Уродов на Rust, Tauri 2 и Vue 3. Он создаёт и запускает сборки Vanilla, Fabric, Forge, NeoForge и Quilt, устанавливает моды, модпаки, наборы ресурсов и шейдеры из Modrinth, хранит игровые скриншоты в галерее со встроенным редактором и показывает журнал игры прямо в окне.
 
 <p align="center"><a href="docs/screenshots/2.9.9/library.png"><img src="docs/screenshots/2.9.9/library.png" alt="Библиотека сборок UrodLauncher 2.9.9" width="1000"></a></p>
 
-## Скачать 3.0.0
+## Скачать 3.0.1
 
-**[Скачать установщик для Windows 10 и 11 x64](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.0-pre-release/UrodLauncher-Setup-3.0.0.exe)**
+**[Скачать установщик для Windows 10 и 11 x64](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.1-pre-release/UrodLauncher-Setup-3.0.1.exe)**
 
 | Файл | Назначение |
 | --- | --- |
-| [UrodLauncher-Setup-3.0.0.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.0-pre-release/UrodLauncher-Setup-3.0.0.exe) | **Рекомендуем.** Установщик для текущего пользователя, ярлык в меню «Пуск» и команда `urodlauncher`. |
-| [UrodLauncher-3.0.0-x64.msi](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.0-pre-release/UrodLauncher-3.0.0-x64.msi) | Установка для всех пользователей, нужны права администратора. |
-| [UrodLauncher-3.0.0.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.0-pre-release/UrodLauncher-3.0.0.exe) | Лаунчер одним файлом, без установки. |
-| [UrodLauncher-3.0.0-standalone.zip](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.0-pre-release/UrodLauncher-3.0.0-standalone.zip) | Лаунчер и команда `urodlauncher` без установки, вместе с лицензиями. |
-| [SHA256SUMS.txt](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.0-pre-release/SHA256SUMS.txt) | Контрольные суммы файлов. |
+| [UrodLauncher-Setup-3.0.1.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.1-pre-release/UrodLauncher-Setup-3.0.1.exe) | **Рекомендуем.** Установщик для текущего пользователя, ярлык в меню «Пуск» и команда `urodlauncher`. |
+| [UrodLauncher-3.0.1-x64.msi](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.1-pre-release/UrodLauncher-3.0.1-x64.msi) | Установка для всех пользователей, нужны права администратора. |
+| [UrodLauncher-3.0.1.exe](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.1-pre-release/UrodLauncher-3.0.1.exe) | Лаунчер одним файлом, без установки. |
+| [UrodLauncher-3.0.1-standalone.zip](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.1-pre-release/UrodLauncher-3.0.1-standalone.zip) | Лаунчер и команда `urodlauncher` без установки, вместе с лицензиями. |
+| [SHA256SUMS.txt](https://github.com/Yozekkk/urod-launcher/releases/download/v3.0.1-pre-release/SHA256SUMS.txt) | Контрольные суммы файлов. |
 
-3.0.0 — предварительная версия. Установщики не подписаны, поэтому Windows может предупредить о неизвестном издателе; сверить файл можно по `SHA256SUMS.txt`.
+3.0.1 — предварительная версия. Установщики не подписаны, поэтому Windows может предупредить о неизвестном издателе; сверить файл можно по `SHA256SUMS.txt`.
 
-[Страница выпуска 3.0.0](https://github.com/Yozekkk/urod-launcher/releases/tag/v3.0.0-pre-release) · [Все выпуски](https://github.com/Yozekkk/urod-launcher/releases) · [Linux: выпуск 2.0.0](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release)
+[Страница выпуска 3.0.1](https://github.com/Yozekkk/urod-launcher/releases/tag/v3.0.1-pre-release) · [Все выпуски](https://github.com/Yozekkk/urod-launcher/releases) · [Linux: выпуск 2.0.0](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.0.0-pre-release)
 
 ### Установка
 
 1. Закройте запущенный лаунчер.
-2. Запустите `UrodLauncher-Setup-3.0.0.exe`.
+2. Запустите `UrodLauncher-Setup-3.0.1.exe`.
 3. Откройте **UrodLauncher** из меню «Пуск».
 
 ### Системные требования
@@ -41,16 +41,17 @@ UrodLauncher — открытый Minecraft-лаунчер Города Урод
 - Java для игры: лаунчер находит установленные версии и позволяет выбрать путь в настройках.
 - Linux: DEB, RPM, Arch, Nix и AppImage есть только для версии 2.0.0.
 
-## Что нового в 3.0.0
+## Что нового в 3.0.1
 
-- **Новогодняя тема.** Зимние цвета, падающий снег и Дед Мороз на санях раз в 2–3 минуты. Включается в списке кастомизации рядом с «Город», «Минимализм» и «Светлая».
-- **Снежки и снеговик.** Снежок можно скатать мышью, бросить или разбить. Снежки склеиваются, а три друг на друге становятся снеговиком.
-- **Режимы производительности.** «Минимальная» отключает эффекты, «Стандартная» оставляет обычные переходы, «Высокая» добавляет пружинные анимации.
-- **Вход Microsoft.** Исправлена ошибка сохранения входа в Windows, сообщения об ошибках называют причину.
-- **Новости без Telegram.** Лента загружается с сервера `gorodurodov.ru`, страница канала в Telegram осталась запасным вариантом.
-- **Меньше памяти.** Свёрнутое окно не рисует страницу, превью галереи занимают меньше места.
+- **Новый каталог.** Колонка фильтров, поиск по мере ввода, страницы и установка в выбранную сборку одним нажатием.
+- **Миры и серверы.** Копии миров, список серверов с числом игроков и запуск сразу в мир или на сервер.
+- **Свои файлы.** Моды, наборы ресурсов и шейдеры добавляются с диска или перетаскиванием в окно.
+- **Порядок в библиотеке.** Избранное, группы, заметки, мелкая сетка и смена версии готовой сборки.
+- **Журнал с подсказками.** Поиск, фильтры и объяснение частых причин вылета.
+- **Оформление.** Четыре новых варианта, свои сохранённые оформления и поиск по параметрам.
+- **Быстрый поиск.** `Ctrl+K` находит сборку, раздел или действие.
 
-Полный список — в [заметках к версии](docs/RELEASE_NOTES_3.0.0.md) и [CHANGELOG](CHANGELOG.md).
+Полный список — в [заметках к версии](docs/RELEASE_NOTES_3.0.1.md) и [CHANGELOG](CHANGELOG.md).
 
 ## Как это выглядит
 
@@ -91,9 +92,9 @@ UrodLauncher — открытый Minecraft-лаунчер Города Урод
 ## Ограничения
 
 - Вход Microsoft проверен на настоящем аккаунте в локальной сборке с этим исправлением. Лицензионный запуск и смена скина на серверах Minecraft отдельно не проверялись.
-- Установка NSIS и MSI версии 3.0.0 не проверялась. У MSI проверены метаданные и версия.
+- Установка NSIS и MSI версии 3.0.1 не проверялась. У MSI проверены метаданные и версия.
 - Пакеты не подписаны Authenticode; автообновление лаунчера выключено до появления ключей проекта.
-- Пакеты 3.0.0 для Linux не публикуются.
+- Пакеты 3.0.1 для Linux не публикуются.
 
 ## Сборка из исходников
 
@@ -105,6 +106,7 @@ UrodLauncher — открытый Minecraft-лаунчер Города Урод
 
 | Выпуск | Главное |
 | --- | --- |
+| [3.0.1 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v3.0.1-pre-release) | Новый каталог, миры и серверы, свои файлы, быстрый поиск и персонализация. |
 | [3.0.0 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v3.0.0-pre-release) | Новогодняя тема, снеговик, режимы производительности, исправленный вход Microsoft. |
 | [2.9.9 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.9.9-pre-release) | Новый интерфейс, раздел контента, галерея и редактор скриншотов. |
 | [2.2.5 Pre-Release](https://github.com/Yozekkk/urod-launcher/releases/tag/v2.2.5-pre-release) | Debug Console, Fixer, CLI и исправление PATH. |

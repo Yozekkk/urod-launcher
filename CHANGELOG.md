@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.0.1 — New catalog, worlds and servers, own files and personalization
+
+- Catalog rebuilt after the Modrinth App browser: a filter column with several versions, loaders and categories at once and exclusions, live search, pages, project cards of equal height with statistics next to a large install button, one-click installation into the selected instance, and a dialog that installs into any compatible instance or a new one (see `NOTICE.md`).
+- Library: favourites, groups, notes, a compact grid, desktop shortcuts and a change of the Minecraft version or loader of an existing instance. A copied instance keeps its worlds, icon and settings.
+- Worlds: backups, restoring beside the current world and deletion to the launcher trash. Servers: the game's own server list with player counts. The game can start straight in a world (Minecraft 1.20+) or on a server.
+- Own files: mods, resource packs and shaders from the disk or by drag and drop, a search for files added by hand, and enabling or disabling of the shown mods together. Import of Prism Launcher and MultiMC archives.
+- Extra Java arguments for one instance with ready-made sets; arguments that would run foreign code are refused.
+- Instance log: search, filters, hints for common crashes and sharing on mclo.gs after a confirmation, without nicknames and tokens.
+- Disk space section with cleaning of the launcher trash and old logs. The launcher window can stay, minimize or hide while the game runs.
+- Personalization: four new looks, more backgrounds, patterns, colours, card styles and transitions, saved looks, a random look and a search for settings.
+- Quick search of instances, sections and actions with Ctrl+K.
+- Version 3.0.1 across the app, Tauri, Cargo and Arch packaging.
+
+See [3.0.1 release notes](docs/RELEASE_NOTES_3.0.1.md).
+
 ## 3.0.0 — New Year look, performance modes and sign-in fix
 
 - New Year look: winter colours over the dark or light theme, falling snow and a sleigh with a reindeer every two to three minutes. It is an item of the look list in the customization and keeps the other settings.

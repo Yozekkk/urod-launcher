@@ -39,6 +39,17 @@ export const defaults = {
 	showAccountHead: true,
 	toastPosition: 'top-right',
 	language: 'ru',
+	highContrast: false,
+	backgroundPattern: 'none',
+	patternStrength: 0.3,
+	backgroundMotion: false,
+	libraryView: 'grid',
+	coverShape: 'rounded',
+	railSide: 'left',
+	compactHeader: false,
+	startPage: 'library',
+	showPlaytime: true,
+	logFontSize: 10,
 	performance: 'standard',
 	newYear: false,
 } as const
@@ -57,7 +68,13 @@ export type Field = {
 	min?: number
 	max?: number
 	step?: number
+	/** Why the option changes nothing right now, or an empty string when it works. */
+	idle?: (value: Customization) => string
 }
+const onlyImage = (value: Customization) =>
+	value.backgroundType === 'image' ? '' : 'Нужен тип фона «Изображение».'
+const onlyBackdrop = (value: Customization) =>
+	value.backgroundType === 'solid' ? 'Нужен градиент или изображение на фоне.' : ''
 const choices = (key: keyof Customization, label: string, options: readonly string[]): Field => ({
 	key,
 	label,
@@ -78,8 +95,21 @@ export const sections: { title: string; fields: Field[] }[] = [
 		title: 'Внешний вид',
 		fields: [
 			choices('theme', 'Тема', ['dark', 'light', 'system']),
-			choices('palette', 'Акцентная палитра', ['red', 'crimson', 'violet', 'blue', 'custom']),
-			color('accentCustom', 'Свой акцент'),
+			choices('palette', 'Акцентная палитра', [
+				'red',
+				'crimson',
+				'amber',
+				'green',
+				'cyan',
+				'blue',
+				'violet',
+				'pink',
+				'custom',
+			]),
+			{
+				...color('accentCustom', 'Свой акцент'),
+				idle: (value) => (value.palette === 'custom' ? '' : 'Нужна палитра «Свой цвет».'),
+			},
 			color('secondaryColor', 'Дополнительный цвет'),
 			choices('fontFamily', 'Шрифт', ['Geologica', 'Inter', 'Manrope', 'Poppins', 'system-ui']),
 			range('fontSize', 'Размер текста', 12, 18, 1),
@@ -88,26 +118,61 @@ export const sections: { title: string; fields: Field[] }[] = [
 			range('radius', 'Скругление', 0, 24, 1),
 			range('borderWidth', 'Толщина границ', 0, 3, 1),
 			range('shadow', 'Интенсивность теней', 0, 1, 0.1),
-			range('panelOpacity', 'Прозрачность панелей', 0.65, 1, 0.05),
+			{
+				...range('panelOpacity', 'Непрозрачность панелей', 0.65, 1, 0.05),
+				idle: (value) => (value.cardStyle === 'glass' ? '' : onlyBackdrop(value)),
+			},
+			toggle('highContrast', 'Повышенный контраст'),
 		],
 	},
 	{
 		title: 'Фон приложения',
 		fields: [
 			choices('backgroundType', 'Тип фона', ['solid', 'gradient', 'image']),
-			choices('builtinBackground', 'Встроенный фон', ['graphite', 'city', 'ember']),
+			{
+				...choices('builtinBackground', 'Встроенный градиент', [
+					'graphite',
+					'city',
+					'ember',
+					'sunset',
+					'forest',
+					'ocean',
+					'aurora',
+					'nether',
+					'end',
+				]),
+				idle: (value) => (value.backgroundType === 'gradient' ? '' : 'Нужен тип фона «Градиент».'),
+			},
 			{ key: 'customBackground', label: 'Своё изображение', kind: 'image' },
-			choices('backgroundSize', 'Масштаб изображения', ['cover', 'contain']),
-			choices('backgroundPosition', 'Положение изображения', [
-				'center',
-				'top',
-				'bottom',
-				'left',
-				'right',
-			]),
-			range('backgroundDim', 'Затемнение', 0, 0.9, 0.05),
-			color('overlayColor', 'Цвет наложения'),
-			range('backgroundBlur', 'Размытие', 0, 20, 1),
+			{
+				...choices('backgroundSize', 'Масштаб изображения', ['cover', 'contain']),
+				idle: onlyImage,
+			},
+			{
+				...choices('backgroundPosition', 'Положение изображения', [
+					'center',
+					'top',
+					'bottom',
+					'left',
+					'right',
+				]),
+				idle: onlyImage,
+			},
+			{ ...range('backgroundDim', 'Затемнение', 0, 0.9, 0.05), idle: onlyBackdrop },
+			{ ...color('overlayColor', 'Цвет затемнения'), idle: onlyBackdrop },
+			{ ...range('backgroundBlur', 'Размытие под панелями', 0, 20, 1), idle: onlyBackdrop },
+			{
+				...toggle('backgroundMotion', 'Медленное движение фона'),
+				idle: (value) =>
+					value.reducedMotion || value.performance === 'low'
+						? 'Движение выключено другой настройкой.'
+						: onlyBackdrop(value),
+			},
+			choices('backgroundPattern', 'Узор на фоне', ['none', 'dots', 'grid', 'stripes', 'blocks']),
+			{
+				...range('patternStrength', 'Заметность узора', 0.1, 1, 0.1),
+				idle: (value) => (value.backgroundPattern === 'none' ? 'Сначала выберите узор.' : ''),
+			},
 		],
 	},
 	{
@@ -125,10 +190,19 @@ export const sections: { title: string; fields: Field[] }[] = [
 		title: 'Компоновка',
 		fields: [
 			choices('navStyle', 'Стиль навигации', ['tabs', 'pills', 'underline']),
-			range('sidebarWidth', 'Ширина панели', 180, 300, 10),
+			choices('railSide', 'Сторона боковой панели', ['left', 'right']),
+			toggle('compactHeader', 'Низкая шапка'),
+			toggle('showNews', 'Панель новостей'),
+			range('sidebarWidth', 'Ширина боковой панели', 180, 300, 10),
 			choices('density', 'Плотность', ['compact', 'comfortable', 'spacious']),
 			choices('cardStyle', 'Стиль карточек', ['solid', 'outline', 'glass']),
-			range('libraryColumns', 'Колонки библиотеки', 1, 4, 1),
+			choices('libraryView', 'Вид библиотеки', ['grid', 'list', 'compact']),
+			{
+				...range('libraryColumns', 'Количество карточек в ряду', 1, 4, 1),
+				idle: (value) =>
+					value.libraryView === 'grid' ? '' : 'Действует для вида библиотеки «Сетка».',
+			},
+			choices('coverShape', 'Форма обложек', ['rounded', 'square', 'circle']),
 		],
 	},
 	{
@@ -137,9 +211,12 @@ export const sections: { title: string; fields: Field[] }[] = [
 			choices('playPosition', 'Кнопка запуска', ['left', 'right']),
 			toggle('showVersions', 'Версии Minecraft'),
 			toggle('showModCount', 'Количество модов'),
+			toggle('showPlaytime', 'Время в игре на карточках'),
 			toggle('showAccountHead', 'Голова аккаунта в шапке'),
 			choices('toastPosition', 'Положение уведомлений', ['top-right', 'bottom-right']),
-			choices('language', 'Язык интерфейса', ['ru', 'en']),
+			choices('startPage', 'Раздел при запуске', ['library', 'content', 'gallery', 'accounts']),
+			range('logFontSize', 'Размер текста журнала', 9, 16, 1),
+			choices('language', 'Язык навигации', ['ru', 'en']),
 		],
 	},
 ]
@@ -147,7 +224,6 @@ export const fields = sections.flatMap((section) => section.fields)
 const legacyHomeFields = [
 	choices('homeOrder', 'Порядок главной', ['community-first', 'server-first']),
 	toggle('showServer', 'Карточка сервера'),
-	toggle('showNews', 'Блок новостей'),
 ]
 /** Shown as their own controls in the settings instead of rows of the customization panel. */
 const separateFields = [
@@ -226,6 +302,26 @@ export const presets: Record<string, Partial<Customization>> = {
 		hoverStyle: 'none',
 		reducedMotion: true,
 	},
+	Лес: {
+		palette: 'green',
+		backgroundType: 'gradient',
+		builtinBackground: 'forest',
+		backgroundPattern: 'blocks',
+	},
+	Незер: { palette: 'amber', backgroundType: 'gradient', builtinBackground: 'nether' },
+	Край: {
+		palette: 'violet',
+		backgroundType: 'gradient',
+		builtinBackground: 'end',
+		backgroundPattern: 'dots',
+		cardStyle: 'glass',
+	},
+	Океан: {
+		palette: 'cyan',
+		backgroundType: 'gradient',
+		builtinBackground: 'ocean',
+		cardStyle: 'glass',
+	},
 	Светлая: { theme: 'light', palette: 'blue', backgroundType: 'solid', cardStyle: 'solid' },
 	// Winter colours lie over the chosen theme, so this look keeps the other settings.
 	Новогодняя: { newYear: true },
@@ -234,6 +330,28 @@ export function applyPreset(current: Customization, name: string): Customization
 	if (presets[name]?.newYear) return { ...current, reducedMotion: false, ...presets[name] }
 	// A look does not decide how much the computer should work.
 	return { ...defaults, performance: current.performance, ...presets[name] }
+}
+const pick = <Value>(values: readonly Value[], random: () => number): Value =>
+	values[Math.floor(random() * values.length)]!
+/** Mixes colours, background and shapes; size, motion and layout stay as the person set them. */
+export function randomLook(current: Customization, random: () => number = Math.random) {
+	const options = (key: keyof Customization) =>
+		fields
+			.find((field) => field.key === key)!
+			.options!.filter((option) => option !== 'custom' && option !== 'system')
+	return {
+		...current,
+		newYear: false,
+		theme: random() < 0.75 ? 'dark' : 'light',
+		palette: pick(options('palette'), random),
+		backgroundType: random() < 0.7 ? 'gradient' : 'solid',
+		builtinBackground: pick(options('builtinBackground'), random),
+		backgroundPattern: pick(options('backgroundPattern'), random),
+		patternStrength: pick([0.2, 0.3, 0.4, 0.5], random),
+		cardStyle: pick(options('cardStyle'), random),
+		coverShape: pick(options('coverShape'), random),
+		radius: pick([4, 8, 12, 16, 20], random),
+	}
 }
 /** The look that the current settings match, if the person has not changed it further. */
 export function currentPreset(current: Customization) {
@@ -248,6 +366,10 @@ const paletteColors: Record<string, string> = {
 	crimson: '#b42a3b',
 	violet: '#9269d9',
 	blue: '#498ad6',
+	green: '#2f9e5b',
+	amber: '#c9781c',
+	cyan: '#1f95a8',
+	pink: '#d1508c',
 }
 export function applyCustomization(input: unknown) {
 	const value = normalizeCustomization(input)
@@ -273,6 +395,17 @@ export function applyCustomization(input: unknown) {
 	root.dataset.showVersions = String(value.showVersions)
 	root.dataset.showModCount = String(value.showModCount)
 	root.dataset.showAccountHead = String(value.showAccountHead)
+	root.dataset.showPlaytime = String(value.showPlaytime)
+	root.dataset.contrast = value.highContrast ? 'high' : 'normal'
+	root.dataset.backgroundPattern = value.backgroundPattern
+	root.dataset.backgroundMotion = String(
+		value.backgroundMotion && !value.reducedMotion && value.performance !== 'low',
+	)
+	root.dataset.libraryView = value.libraryView
+	root.dataset.coverShape = value.coverShape
+	root.dataset.railSide = value.railSide
+	root.dataset.compactHeader = String(value.compactHeader)
+	root.dataset.showNews = String(value.showNews)
 	root.dataset.toastPosition = value.toastPosition
 	root.lang = value.language
 	root.style.setProperty(
@@ -301,7 +434,10 @@ export function applyCustomization(input: unknown) {
 	root.style.setProperty('--ui-columns', String(value.libraryColumns))
 	root.style.setProperty(
 		'--ui-motion',
-		value.reducedMotion || value.performance === 'low' ? '0' : String(value.animationSpeed),
+		value.reducedMotion || value.performance === 'low'
+			? '0'
+			: // The variable multiplies durations, so a higher speed means a smaller number.
+				String(Math.round((1 / value.animationSpeed) * 1000) / 1000),
 	)
 	root.style.setProperty('--ui-bg-size', value.backgroundSize)
 	root.style.setProperty('--ui-bg-position', value.backgroundPosition)
@@ -315,8 +451,17 @@ export function applyCustomization(input: unknown) {
 					.padStart(2, '0')}`,
 	)
 	root.style.setProperty('--ui-bg-dim', String(value.backgroundDim))
+	root.style.setProperty('--ui-pattern', String(value.patternStrength))
+	root.style.setProperty('--ui-log-size', String(value.logFontSize))
 	const builtin: Record<string, string> = {
-		graphite: 'none',
+		graphite: 'linear-gradient(160deg,#34383f,#16181b 58%,#24262b)',
+		sunset: 'linear-gradient(165deg,#5b2a4e,#a2453f 52%,#d98a45)',
+		forest: 'radial-gradient(circle at 20% 15%,#3f7a45,#16321f 45%,#0d1a13)',
+		ocean: 'linear-gradient(165deg,#2b7f9c,#123c63 48%,#0a1830)',
+		aurora:
+			'radial-gradient(circle at 22% 12%,#2d9d86,transparent 46%),radial-gradient(circle at 78% 22%,#6a49b8,transparent 50%),linear-gradient(#0b1626,#0b1626)',
+		nether: 'radial-gradient(circle at 50% 100%,#b5431b,#571313 42%,#1d0909)',
+		end: 'radial-gradient(circle at 68% 24%,#6d5a95,#241b3a 48%,#0d0a16)',
 		city: 'linear-gradient(135deg,#26252b,#11171c 52%,#351b26)',
 		ember: 'radial-gradient(circle at 75% 20%,#632432,#11171c 60%)',
 	}

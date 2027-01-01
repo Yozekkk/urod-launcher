@@ -48,6 +48,11 @@ pub struct Settings {
 	pub release_channel: String,
 	#[serde(default)]
 	pub customization: serde_json::Value,
+	/// What the window does after the game starts: `keep`, `minimize` or `hide`.
+	#[serde(default = "default_launch_behavior")]
+	pub launch_behavior: String,
+	#[serde(default)]
+	pub looks: Vec<serde_json::Value>,
 }
 impl Default for Settings {
 	fn default() -> Self {
@@ -70,6 +75,8 @@ impl Default for Settings {
 			auto_updates: false,
 			release_channel: stable_channel(),
 			customization: serde_json::json!({}),
+			launch_behavior: default_launch_behavior(),
+			looks: Vec::new(),
 		}
 	}
 }
@@ -345,7 +352,11 @@ impl Store {
 				.iter()
 				.any(|(major, path)| !(8..=99).contains(major) || path.len() > 4096)
 			|| settings.game_directory.len() > 4096
-		{
+			|| !["keep", "minimize", "hide"].contains(&settings.launch_behavior.as_str())
+			|| settings.looks.len() > 24
+			|| !settings.looks.iter().all(|look| {
+				look.is_object() && serde_json::to_vec(look).is_ok_and(|json| json.len() <= 8192)
+			}) {
 			return Err("Проверьте значения настроек".into());
 		}
 		let json = serde_json::to_string(&settings).map_err(db_error)?;
@@ -358,6 +369,9 @@ impl Store {
 }
 fn stable_channel() -> String {
 	"stable".into()
+}
+fn default_launch_behavior() -> String {
+	"keep".into()
 }
 fn default_download_parallelism() -> u8 {
 	6
@@ -916,6 +930,36 @@ mod tests {
 		settings.download_parallelism = 0;
 		assert!(store.settings(settings.clone()).await.is_err());
 		settings.download_parallelism = 11;
+		assert!(store.settings(settings).await.is_err());
+		store.pool.close().await;
+		tokio::fs::remove_dir_all(directory).await.expect("cleanup");
+	}
+	#[tokio::test]
+	async fn launch_behavior_and_looks_migrate_persist_and_stay_bounded() {
+		let mut legacy = serde_json::to_value(Settings::default()).expect("settings json");
+		let object = legacy.as_object_mut().expect("settings object");
+		object.remove("launch_behavior");
+		object.remove("looks");
+		let migrated: Settings = serde_json::from_value(legacy).expect("legacy settings");
+		assert_eq!(migrated.launch_behavior, "keep");
+		assert!(migrated.looks.is_empty());
+		let directory = std::env::temp_dir().join(format!("urod-looks-{}", Uuid::new_v4()));
+		let store = Store::open(directory.clone()).await.expect("store");
+		let mut settings = Settings {
+			launch_behavior: "hide".into(),
+			looks: vec![serde_json::json!({"name": "Ночь"})],
+			..Settings::default()
+		};
+		store.settings(settings.clone()).await.expect("save looks");
+		let saved = store.snapshot().await.expect("snapshot").settings;
+		assert_eq!(saved.launch_behavior, "hide");
+		assert_eq!(saved.looks[0]["name"], "Ночь");
+		settings.looks = vec![serde_json::json!({"name": "x".repeat(9000)})];
+		assert!(store.settings(settings.clone()).await.is_err());
+		settings.looks = vec![serde_json::json!({}); 25];
+		assert!(store.settings(settings.clone()).await.is_err());
+		settings.looks.clear();
+		settings.launch_behavior = "explode".into();
 		assert!(store.settings(settings).await.is_err());
 		store.pool.close().await;
 		tokio::fs::remove_dir_all(directory).await.expect("cleanup");

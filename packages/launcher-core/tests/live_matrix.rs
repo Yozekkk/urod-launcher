@@ -51,6 +51,7 @@ async fn five_loader_install_and_launch_matrix() {
 					window_height: None,
 					fullscreen: None,
 					java_path: std::env::var("UROD_MATRIX_JAVA").ok(),
+					jvm_args: String::new(),
 				})
 				.await?;
 			let op = engine.begin("install_game", Some(&instance.id));

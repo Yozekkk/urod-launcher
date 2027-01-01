@@ -26,6 +26,7 @@ fn create(name: &str, loader: Loader) -> CreateInstance {
 		window_height: None,
 		fullscreen: None,
 		java_path: None,
+		jvm_args: String::new(),
 	}
 }
 
@@ -1102,6 +1103,69 @@ async fn download_fixture_limits_cache_hash_and_cancellation() {
 }
 
 #[tokio::test]
+async fn catalog_filters_become_modrinth_facets() {
+	let (_dir, e) = engine().await;
+	let mut url = reqwest::Url::parse("https://api.modrinth.com/v2/search").unwrap();
+	url.query_pairs_mut()
+		.append_pair("query", "")
+		.append_pair(
+			"facets",
+			r#"[["project_type:mod"],["versions:1.21.1","versions:1.20.1"],["categories:fabric","categories:quilt"],["categories:magic"],["categories:mobs"],["categories!=cursed"],["project_id!=AANobbMI"],["client_side:optional","client_side:required"],["server_side:optional","server_side:unsupported"],["open_source:true"]]"#,
+		)
+		.append_pair("index", "relevance")
+		.append_pair("offset", "0")
+		.append_pair("limit", "20");
+	fixture(
+		&e,
+		url.as_str(),
+		&json!({"hits":[],"offset":0,"total_hits":7}),
+	);
+	let request = json!({
+		"game_versions": ["1.21.1", "1.20.1"],
+		"loaders": ["fabric", "quilt"],
+		"categories": ["magic", "mobs"],
+		"excluded_categories": ["cursed"],
+		"excluded_projects": ["AANobbMI"],
+		"environments": ["client"],
+		"open_source": true,
+	});
+	let found = e
+		.search(serde_json::from_value(request).unwrap())
+		.await
+		.unwrap();
+	assert_eq!(found.total_hits, 7);
+	for bad in [
+		json!({"excluded_projects": ["../project"]}),
+		json!({"categories": vec!["magic"; 151]}),
+	] {
+		assert!(
+			e.search(serde_json::from_value(bad).unwrap())
+				.await
+				.is_err()
+		);
+	}
+}
+#[tokio::test]
+async fn categories_keep_their_group_and_leave_out_loaders() {
+	let (_dir, e) = engine().await;
+	fixture(
+		&e,
+		"https://api.modrinth.com/v2/tag/category",
+		&json!([
+			{"name":"16x","project_type":"resourcepack","header":"resolutions"},
+			{"name":"magic","project_type":"mod","header":"categories"},
+			{"name":"fabric","project_type":"mod","header":"modloader"},
+		]),
+	);
+	let tags = e.categories("resourcepack").await.unwrap();
+	assert_eq!(tags.len(), 1);
+	assert_eq!(
+		(tags[0].name.as_str(), tags[0].header.as_str()),
+		("16x", "resolutions")
+	);
+	assert_eq!(e.categories("mod").await.unwrap().len(), 1);
+}
+#[tokio::test]
 async fn public_search_and_compatible_version_fixture() {
 	let (_dir, e) = engine().await;
 	let mut url = reqwest::Url::parse("https://api.modrinth.com/v2/search").unwrap();
@@ -1505,4 +1569,145 @@ async fn benchmark_instance_listing() {
 		"100 instances, 5000 mods, 20 listings: original={before:?}, grouped={:?}",
 		start.elapsed()
 	);
+}
+#[tokio::test]
+async fn details_survive_other_saves_and_duplicates_keep_worlds() {
+	let (_dir, e) = engine().await;
+	let mut request = create("Library", Loader::Vanilla);
+	request.jvm_args = " -XX:+UseG1GC ".into();
+	let instance = e.create_instance(request.clone()).await.unwrap();
+	assert_eq!(instance.jvm_args, "-XX:+UseG1GC");
+	request.jvm_args = "-javaagent:evil.jar".into();
+	assert!(e.edit_instance(&instance.id, request).await.is_err());
+	let details = crate::InstanceDetails {
+		favorite: true,
+		group: Some("  Друзья ".into()),
+		notes: "сид 42".into(),
+	};
+	e.set_instance_details(&instance.id, details).await.unwrap();
+	// An installation that started earlier saves its own older copy of the record.
+	e.save_instance(&instance).await.unwrap();
+	let saved = e.instances().await.unwrap().remove(0);
+	assert!(saved.details.favorite);
+	assert_eq!(saved.details.group.as_deref(), Some("Друзья"));
+
+	let world = Path::new(&instance.directory).join("saves/Мир");
+	std::fs::create_dir_all(&world).unwrap();
+	std::fs::write(world.join("level.dat"), b"level").unwrap();
+	let copy = e.duplicate_instance(&instance.id, "Copy").await.unwrap();
+	assert_eq!(copy.details.notes, "сид 42");
+	assert!(!copy.details.favorite);
+	assert_eq!(copy.jvm_args, "-XX:+UseG1GC");
+	assert!(
+		Path::new(&copy.directory)
+			.join("saves/Мир/level.dat")
+			.is_file()
+	);
+
+	let backups = e.backup_world(&instance.id, "Мир").await.unwrap();
+	assert_eq!(backups[0].world, "Мир");
+	assert_eq!(
+		e.restore_world(&instance.id, &backups[0].file)
+			.await
+			.unwrap(),
+		"Мир (2)"
+	);
+	e.delete_world(&instance.id, "Мир").await.unwrap();
+	assert_eq!(e.worlds(&instance.id).await.unwrap().len(), 1);
+	assert!(e.backup_world(&instance.id, "../Мир").await.is_err());
+	assert!(e.restore_world(&instance.id, "../x--1.zip").await.is_err());
+	assert!(e.storage_usage().await.unwrap().trash > 0);
+	e.empty_trash().await.unwrap();
+	assert_eq!(e.storage_usage().await.unwrap().trash, 0);
+}
+#[tokio::test]
+async fn server_list_is_created_changed_and_checked() {
+	let (_dir, e) = engine().await;
+	let id = e
+		.create_instance(create("Servers", Loader::Vanilla))
+		.await
+		.unwrap()
+		.id;
+	assert!(e.servers(&id).await.unwrap().is_empty());
+	e.add_server(&id, "Дом 🏠", "example.org").await.unwrap();
+	let servers = e.add_server(&id, "", "127.0.0.1:25566").await.unwrap();
+	assert_eq!(servers[1].name, "127.0.0.1:25566");
+	assert!(e.add_server(&id, "x", "bad address").await.is_err());
+	assert!(e.remove_server(&id, 0, "127.0.0.1:25566").await.is_err());
+	let servers = e.remove_server(&id, 0, "example.org").await.unwrap();
+	assert_eq!(servers.len(), 1);
+}
+#[tokio::test]
+async fn local_and_untracked_files_become_content() {
+	let (dir, e) = engine().await;
+	let instance = e
+		.create_instance(create("Files", Loader::Fabric))
+		.await
+		.unwrap();
+	let jar = |path: &Path| {
+		let mut writer = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+		writer
+			.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default())
+			.unwrap();
+		std::io::Write::write_all(&mut writer, b"{}").unwrap();
+		writer.finish().unwrap();
+	};
+	let source = dir.path().join("мод.jar");
+	jar(&source);
+	let op = e.begin("add_files", Some(&instance.id));
+	let added = e
+		.add_local_files(&instance.id, std::slice::from_ref(&source), &op)
+		.await
+		.unwrap();
+	assert_eq!(added[0].path, "mods/мод.jar");
+	assert!(source.is_file());
+	assert!(
+		e.add_local_files(&instance.id, &[source], &op)
+			.await
+			.is_err()
+	);
+	let mods = Path::new(&instance.directory).join("mods");
+	jar(&mods.join("manual.jar.disabled"));
+	assert_eq!(e.find_untracked_content(&instance.id).await.unwrap(), 1);
+	assert_eq!(e.find_untracked_content(&instance.id).await.unwrap(), 0);
+	let manual = e
+		.content(&instance.id)
+		.await
+		.unwrap()
+		.into_iter()
+		.find(|item| item.name == "manual.jar")
+		.unwrap();
+	assert!(!manual.enabled);
+	e.toggle_content(&manual.id, true).await.unwrap();
+	assert!(mods.join("manual.jar").is_file());
+}
+#[tokio::test]
+async fn prism_export_becomes_an_instance() {
+	let (dir, e) = engine().await;
+	let path = dir.path().join("prism.zip");
+	let mut writer = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+	for (name, body) in [
+		(
+			"mmc-pack.json",
+			r#"{"components":[{"uid":"net.minecraft","version":"1.20.1"},{"uid":"net.fabricmc.fabric-loader","version":"0.16.5"}]}"#,
+		),
+		("instance.cfg", "name=From Prism\n"),
+		(".minecraft/mods/a.jar", "jar"),
+		(".minecraft/saves/World/level.dat", "level"),
+	] {
+		writer
+			.start_file(name, zip::write::SimpleFileOptions::default())
+			.unwrap();
+		std::io::Write::write_all(&mut writer, body.as_bytes()).unwrap();
+	}
+	writer.finish().unwrap();
+	let instance = e
+		.import_pack(&path, "", &e.begin("import", None))
+		.await
+		.unwrap();
+	assert_eq!(instance.name, "From Prism");
+	assert_eq!(instance.game_version, "1.20.1");
+	let root = Path::new(&instance.directory);
+	assert!(root.join("mods/a.jar").is_file());
+	assert!(root.join("saves/World/level.dat").is_file());
 }

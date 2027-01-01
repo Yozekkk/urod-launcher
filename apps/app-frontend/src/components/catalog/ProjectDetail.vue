@@ -4,12 +4,19 @@ import { contentKindNames, loaderNames, type Project, type ProjectVersion } from
 import { renderProjectMarkdown } from '../../project-markdown'
 import { relativeTime } from '../../relative-time'
 import { formatCount } from '../../routes'
-import AppIcon from '../AppIcon.vue'
+import type { InstallState } from '../../catalog/installs'
+import InstallButton from './InstallButton.vue'
 import MenuIcon from '../ui/MenuIcon.vue'
 
 const SHOWN = 12
-const props = defineProps<{ project: Project; versions: ProjectVersion[]; busy: boolean }>()
-const emit = defineEmits<{ install: [] }>()
+const props = defineProps<{
+	project: Project
+	versions: ProjectVersion[]
+	state: InstallState
+	/** Name of the instance that the main button installs into. */
+	target?: string
+}>()
+const emit = defineEmits<{ install: []; choose: [] }>()
 const allVersions = ref(false)
 const body = computed(() => renderProjectMarkdown(props.project.body || ''))
 // Newest Minecraft versions matter most; the API lists them oldest first.
@@ -39,9 +46,18 @@ const loaderName = (value: string) => (loaderNames as Record<string, string>)[va
 				<span><MenuIcon name="restore" :size="11" />{{ relativeTime(project.updated) }}</span>
 			</small>
 		</div>
-		<button class="button primary" :disabled="busy || !versions.length" @click="emit('install')">
-			<AppIcon name="plus" :size="15" />Установить
-		</button>
+		<div class="project-install">
+			<InstallButton
+				:state="state"
+				:title="project.title"
+				:disabled="!versions.length"
+				:choice="!!target"
+				look="filled"
+				@install="emit('install')"
+				@choose="emit('choose')"
+			/>
+			<small v-if="target">в «{{ target }}»</small>
+		</div>
 	</div>
 	<div class="project-layout">
 		<article>
@@ -86,7 +102,7 @@ const loaderName = (value: string) => (loaderNames as Record<string, string>)[va
 	align-items: center;
 	gap: 16px;
 	padding: 16px;
-	border-radius: calc(18px * var(--ui-round, 1));
+	border-radius: calc(16px * var(--ui-round, 1));
 	background: var(--figma-control);
 }
 .project-hero > img,
@@ -96,13 +112,26 @@ const loaderName = (value: string) => (loaderNames as Record<string, string>)[va
 	place-items: center;
 	width: 72px;
 	height: 72px;
-	border-radius: calc(14px * var(--ui-round, 1));
+	border-radius: calc(12px * var(--ui-round, 1));
 	background: var(--figma-border);
 	color: var(--figma-muted);
 	font-size: calc(28px * var(--ui-text, 1));
 	object-fit: cover;
 }
-.project-hero > div {
+.project-hero > .project-install {
+	display: grid;
+	flex: none;
+	justify-items: end;
+	gap: 8px;
+	max-width: 200px;
+}
+.project-install small {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.project-hero > div:not(.project-install) {
 	flex: 1;
 	min-width: 0;
 }
@@ -113,7 +142,7 @@ h1 {
 	overflow-wrap: anywhere;
 }
 .project-hero p {
-	margin: 3px 0 8px;
+	margin: 4px 0 8px;
 	color: var(--figma-muted);
 	font-size: calc(12px * var(--ui-text, 1));
 	line-height: 1.4;
@@ -122,12 +151,12 @@ h1 {
 .project-hero small span {
 	display: flex;
 	align-items: center;
-	gap: 5px;
+	gap: 4px;
 	color: var(--figma-muted);
 	font-size: calc(11px * var(--ui-text, 1));
 }
 .project-hero small {
-	gap: 14px;
+	gap: 16px;
 }
 .project-hero b {
 	color: var(--figma-accent);
@@ -137,13 +166,13 @@ h1 {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 240px;
 	align-items: start;
-	gap: 14px;
-	margin-top: 14px;
+	gap: 16px;
+	margin-top: 16px;
 }
 .project-layout > * {
 	min-width: 0;
-	padding: 18px;
-	border-radius: calc(18px * var(--ui-round, 1));
+	padding: 20px;
+	border-radius: calc(16px * var(--ui-round, 1));
 	background: var(--figma-control);
 	font-size: calc(13px * var(--ui-text, 1));
 	line-height: 1.6;
@@ -162,11 +191,11 @@ h3 {
 .project-chips {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 5px;
+	gap: 4px;
 	margin: 0;
 }
 .project-chips > * {
-	padding: 2px 9px;
+	padding: 2px 8px;
 	border: 0;
 	border-radius: calc(8px * var(--ui-round, 1));
 	background: var(--figma-border);
@@ -188,7 +217,7 @@ aside li {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
 	gap: 0 8px;
-	padding: 7px 0;
+	padding: 8px 0;
 	border-top: calc(1px * var(--ui-line, 1)) solid var(--figma-border);
 	font-size: calc(11px * var(--ui-text, 1));
 }

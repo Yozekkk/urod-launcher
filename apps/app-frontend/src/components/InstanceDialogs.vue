@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import MenuIcon from './ui/MenuIcon.vue'
 import InstanceIcon from './InstanceIcon.vue'
 import {
 	gameApi,
@@ -11,6 +12,9 @@ import {
 	type Loader,
 	type LoaderVersion,
 } from '../game-api'
+import { jvmPreset, jvmPresets } from '../jvm-presets'
+import { groupNames } from '../library-view'
+import SelectMenu from './ui/SelectMenu.vue'
 import { requestFor, useInstanceActions, type ManageAction } from '../instance-actions'
 import { library } from '../library-store'
 import type { Settings } from '../models'
@@ -43,6 +47,22 @@ const manageWindowEnabled = ref(false)
 const manageWindowWidth = ref(854)
 const manageWindowHeight = ref(480)
 const manageFullscreen = ref(false)
+const manageJvm = ref('')
+const jvmChoice = computed({
+	get: () => jvmPreset(manageJvm.value),
+	set: (value) => {
+		const preset = jvmPresets.find((item) => item.value === value)
+		if (preset) manageJvm.value = preset.arguments
+	},
+})
+const jvmOptions = computed(() => [
+	...jvmPresets.map(({ value, label }) => ({ value: value as string, label })),
+	...(jvmChoice.value === 'custom' ? [{ value: 'custom', label: 'Свои аргументы' }] : []),
+])
+const manageGroup = ref('')
+const manageNotes = ref('')
+const groupOptions = computed(() => groupNames(library.instances.value))
+const changingVersion = ref(false)
 const manageAction = ref<ManageAction>('rename')
 const packSettingsTab = ref<'main' | 'installation' | 'overrides'>('main')
 let metadataGeneration = 0
@@ -76,7 +96,14 @@ async function loadLoaderVersions() {
 		const result = await gameApi.loaderVersions(loader.value, gameVersion.value)
 		if (generation === metadataGeneration) {
 			loaderVersions.value = result
-			loaderVersion.value = result.find((version) => version.stable)?.id || result[0]?.id || ''
+			const kept =
+				changingVersion.value &&
+				managed.value?.loader === loader.value &&
+				managed.value.game_version === gameVersion.value
+					? result.find((version) => version.id === managed.value?.loader_version)?.id
+					: undefined
+			loaderVersion.value =
+				kept || result.find((version) => version.stable)?.id || result[0]?.id || ''
 			if (!result.length)
 				metadataError.value =
 					'Для этой версии Minecraft загрузчик недоступен. Выберите другую версию.'
@@ -143,6 +170,10 @@ function showManage(instance: Instance, action: ManageAction) {
 	manageWindowWidth.value = instance.window_width ?? props.settings.window_width ?? 854
 	manageWindowHeight.value = instance.window_height ?? props.settings.window_height ?? 480
 	manageFullscreen.value = instance.fullscreen ?? props.settings.fullscreen ?? false
+	manageJvm.value = instance.jvm_args || ''
+	manageGroup.value = instance.group || ''
+	manageNotes.value = instance.notes || ''
+	changingVersion.value = false
 	manageAction.value = action
 	packSettingsTab.value = 'main'
 	error.value = ''
@@ -153,6 +184,43 @@ function showManage(instance: Instance, action: ManageAction) {
 				?.querySelector<HTMLElement>('#manage-title')
 				?.focus({ preventScroll: true }),
 		)
+}
+/** Opens the version fields with the current values; nothing changes until the player confirms. */
+async function startVersionChange() {
+	const instance = managed.value
+	if (!instance) return
+	changingVersion.value = true
+	metadataError.value = ''
+	loader.value = instance.loader
+	if (!versions.value.length) await loadMetadata()
+	includeSnapshots.value =
+		versions.value.find((version) => version.id === instance.game_version)?.type === 'snapshot'
+	gameVersion.value = instance.game_version
+	await loadLoaderVersions()
+}
+const versionChanged = computed(
+	() =>
+		!!managed.value &&
+		(gameVersion.value !== managed.value.game_version ||
+			loader.value !== managed.value.loader ||
+			(loader.value !== 'vanilla' && loaderVersion.value !== managed.value.loader_version)),
+)
+async function applyVersionChange() {
+	const instance = managed.value
+	if (!instance || !versionChanged.value) return
+	const success = await actions.run(async () => {
+		await gameApi.edit(instance.id, {
+			...requestFor(instance, instance.name),
+			game_version: gameVersion.value,
+			loader: loader.value,
+			loader_version: loader.value === 'vanilla' ? null : loaderVersion.value,
+		})
+	}, 'Версия изменена')
+	if (!success) return
+	changingVersion.value = false
+	const changed = library.instances.value.find((item) => item.id === instance.id)
+	manageDialog.value?.close()
+	if (changed && changed.status !== 'ready') await actions.installOrPlay(changed)
 }
 async function saveManagedName() {
 	if (!managed.value || manageName.value.trim() === managed.value.name) return
@@ -218,6 +286,13 @@ async function manageInstance() {
 					window_height: manageWindowEnabled.value ? manageWindowHeight.value : null,
 					fullscreen: manageWindowEnabled.value ? manageFullscreen.value : null,
 					java_path: manageJavaEnabled.value ? manageJava.value.trim() : null,
+					jvm_args: manageJvm.value.trim(),
+				})
+			else if (manageAction.value === 'details')
+				await gameApi.setDetails(instance.id, {
+					favorite: !!instance.favorite,
+					group: manageGroup.value.trim() || null,
+					notes: manageNotes.value.trim(),
 				})
 			else await gameApi.edit(instance.id, requestFor(instance, manageName.value.trim()))
 		},
@@ -389,6 +464,23 @@ onUnmounted(() => {
 							Сохранить название
 						</button>
 						<div class="figma-pack-section">
+							<strong>Группа и заметки</strong
+							><button
+								class="figma-pack-button"
+								:disabled="busy"
+								@click="showManage(managed, 'details')"
+							>
+								<MenuIcon name="note" :size="14" />Изменить
+							</button>
+							<p>
+								{{
+									managed.group
+										? `Группа «${managed.group}»${managed.notes ? ', есть заметка' : ''}.`
+										: 'Группа собирает похожие сборки в библиотеке вместе.'
+								}}
+							</p>
+						</div>
+						<div class="figma-pack-section">
 							<strong>Создание копии сборки</strong
 							><button
 								class="figma-pack-button"
@@ -442,6 +534,74 @@ onUnmounted(() => {
 									>Папка<strong :title="managed.directory">{{ managed.directory }}</strong></span
 								>
 							</div>
+						</div>
+						<div v-if="managed.kind !== 'official'" class="figma-pack-install-group">
+							<strong>Смена версии</strong>
+							<button
+								v-if="!changingVersion"
+								class="figma-pack-button"
+								:disabled="busy || actions.isBusy(managed.id) || managed.status === 'running'"
+								@click="startVersionChange"
+							>
+								<MenuIcon name="refresh" :size="14" />Изменить версию или загрузчик
+							</button>
+							<form v-else class="pack-version-form" @submit.prevent="applyVersionChange">
+								<label
+									>Загрузчик<select v-model="loader" :disabled="busy || metadataLoading">
+										<option v-for="(name, id) in loaderNames" :key="id" :value="id">
+											{{ name }}
+										</option>
+									</select></label
+								>
+								<label
+									>Версия игры<select v-model="gameVersion" :disabled="busy || metadataLoading">
+										<option
+											v-for="version in visibleVersions"
+											:key="version.id"
+											:value="version.id"
+										>
+											{{ version.id }}
+										</option>
+									</select></label
+								>
+								<label v-if="loader !== 'vanilla'"
+									>Версия {{ loaderNames[loader]
+									}}<select v-model="loaderVersion" :disabled="busy || metadataLoading">
+										<option v-if="!loaderVersions.length" value="">
+											{{ metadataLoading ? 'Загружаем…' : 'Нет совместимой версии' }}
+										</option>
+										<option v-for="version in loaderVersions" :key="version.id" :value="version.id">
+											{{ version.id }}{{ version.stable ? '' : ' · preview' }}
+										</option>
+									</select></label
+								>
+								<div>
+									<button
+										type="button"
+										class="figma-pack-button"
+										:disabled="busy"
+										@click="changingVersion = false"
+									>
+										Отмена</button
+									><button
+										class="figma-pack-button red"
+										:disabled="
+											busy ||
+											metadataLoading ||
+											!versionChanged ||
+											!gameVersion ||
+											(loader !== 'vanilla' && !loaderVersion)
+										"
+									>
+										Сменить и установить
+									</button>
+								</div>
+								<p v-if="metadataError" role="alert">{{ metadataError }}</p>
+							</form>
+							<p>
+								Миры и файлы остаются на месте. Моды для прежней версии могут не подойти, а мир,
+								открытый в новой версии, нельзя вернуть в старую: сначала сделайте копию мира.
+							</p>
 						</div>
 						<div class="figma-pack-install-group">
 							<strong>Исправление сборки</strong>
@@ -578,6 +738,27 @@ onUnmounted(() => {
 								{{ manageJavaMessage }}
 							</p>
 						</section>
+						<section class="figma-pack-java-override">
+							<div class="figma-pack-override-intro">
+								<div>
+									<strong>Аргументы Java</strong>
+									<p>
+										Дополнительные параметры запуска этой сборки. Память задаётся ползунком выше.
+									</p>
+								</div>
+								<SelectMenu v-model="jvmChoice" label="Набор аргументов" :options="jvmOptions" />
+							</div>
+							<textarea
+								v-model="manageJvm"
+								class="pack-jvm"
+								rows="3"
+								maxlength="4096"
+								spellcheck="false"
+								aria-label="Аргументы Java этой сборки"
+								placeholder="Например, -XX:+UseZGC"
+								:disabled="busy"
+							/>
+						</section>
 						<button class="figma-pack-button red" :disabled="busy" @click="manageInstance">
 							Сохранить
 						</button>
@@ -600,8 +781,8 @@ onUnmounted(() => {
 							? 'Удалить сборку?'
 							: manageAction === 'duplicate'
 								? 'Создать копию'
-								: manageAction === 'configure'
-									? 'Параметры сборки'
+								: manageAction === 'details'
+									? 'Группа и заметки'
 									: 'Название сборки'
 					}}
 				</h2>
@@ -609,42 +790,32 @@ onUnmounted(() => {
 					{{
 						manageAction === 'delete'
 							? `«${managed?.name}» исчезнет из библиотеки. Файлы сборки будут перемещены в локальную корзину лаунчера.`
-							: manageAction === 'configure'
-								? 'RAM, Java и настройки окна используются только этой сборкой. Версия Minecraft и загрузчик сохраняются.'
+							: manageAction === 'details'
+								? 'Сборки одной группы показываются в библиотеке вместе. По заметкам работает поиск.'
 								: 'Имя помогает найти свой мир в библиотеке.'
 					}}
 				</p>
 				<form @submit.prevent="manageInstance">
-					<template v-if="manageAction === 'configure'"
-						><label for="instance-memory"
-							>Оперативная память · {{ (manageMemory / 1024).toFixed(1) }} ГБ</label
+					<template v-if="manageAction === 'details'"
+						><label for="manage-group">Группа</label
 						><input
-							id="instance-memory"
-							v-model.number="manageMemory"
-							type="range"
-							min="512"
-							:max="memoryBudget.maximum_mb"
-							step="256"
-							:disabled="busy"
-						/><label for="instance-java" class="field-label-spaced"
-							>Путь к исполняемому файлу Java</label
-						><input
-							id="instance-java"
-							v-model="manageJava"
-							name="instance-java"
+							id="manage-group"
+							v-model="manageGroup"
+							maxlength="40"
 							autocomplete="off"
-							spellcheck="false"
-							placeholder="Автоматический выбор установленной Java"
-							:disabled="busy"
+							list="manage-groups"
+							placeholder="Без группы"
+						/><datalist id="manage-groups">
+							<option v-for="group in groupOptions" :key="group" :value="group" /></datalist
+						><label for="manage-notes" class="field-label-spaced">Заметка</label
+						><textarea
+							id="manage-notes"
+							v-model="manageNotes"
+							rows="5"
+							maxlength="4000"
+							placeholder="Например, координаты базы или что ещё доделать"
 						/>
-						<button type="button" class="button secondary" @click="pickManagedJava">
-							Выбрать Java вручную
-						</button>
-						<p class="field-help">
-							Укажи путь к java, например /usr/lib/jvm/java-21-openjdk/bin/java. Лаунчер проверит
-							версию перед установкой и запуском.
-						</p></template
-					>
+					</template>
 					<template v-else-if="manageAction !== 'delete'"
 						><label for="manage-name">Название</label
 						><input

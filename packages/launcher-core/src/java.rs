@@ -808,6 +808,7 @@ mod tests {
 				window_height: None,
 				fullscreen: None,
 				java_path: None,
+				jvm_args: String::new(),
 			})
 			.await
 			.unwrap();
@@ -1070,6 +1071,7 @@ mod live_pipeline_tests {
 					window_height: None,
 					fullscreen: None,
 					java_path: None,
+					jvm_args: String::new(),
 				})
 				.await
 				.unwrap()

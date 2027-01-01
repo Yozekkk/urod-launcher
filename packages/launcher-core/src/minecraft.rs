@@ -618,7 +618,7 @@ impl Engine {
 		identity: LaunchIdentity,
 		java_paths: &std::collections::BTreeMap<u32, String>,
 	) -> Result<RunningGame> {
-		self.launch_with_options(instance_id, identity, java_paths, None, None)
+		self.launch_with_options(instance_id, identity, java_paths, None, None, None)
 			.await
 	}
 	pub async fn launch_with_options(
@@ -628,6 +628,7 @@ impl Engine {
 		java_paths: &std::collections::BTreeMap<u32, String>,
 		window_size: Option<(u32, u32)>,
 		fullscreen: Option<bool>,
+		target: Option<crate::LaunchTarget>,
 	) -> Result<RunningGame> {
 		let _guard = self.mutation.lock().await;
 		self.ensure_stopped(instance_id).await?;
@@ -814,6 +815,17 @@ impl Engine {
 				game.push(substitute(argument, &substitutions)?);
 			}
 		}
+		jvm.extend(crate::jvm_args::parse(&instance.jvm_args)?);
+		if let Some(target) = target {
+			if let crate::LaunchTarget::World(folder) = &target {
+				self.world_directory(instance_id, folder).await?;
+			}
+			let arguments = info
+				.arguments
+				.as_ref()
+				.and_then(|arguments| arguments.get(&ArgumentType::Game));
+			apply_launch_target(&mut game, &target, arguments)?;
+		}
 		if let Some((width, height)) = window_size {
 			apply_window_size(&mut game, width, height);
 		}
@@ -896,6 +908,21 @@ impl Engine {
 		})
 	}
 	pub async fn game_log_tail(&self, instance_id: &str) -> Result<String> {
+		Ok(crate::diagnostics::redact(&sanitize_game_log(
+			&readable_game_log(&self.read_latest_log(instance_id, 32_768).await?),
+		)))
+	}
+	/// The latest log without secrets, long enough to explain a crash.
+	pub(crate) async fn clean_game_log(&self, instance_id: &str) -> Result<String> {
+		let text = self.read_latest_log(instance_id, 8 * 1024 * 1024).await?;
+		// Redaction limits its input, so a long log is cleaned line by line.
+		Ok(sanitize_game_log(&readable_game_log(&text))
+			.lines()
+			.map(crate::diagnostics::redact)
+			.collect::<Vec<_>>()
+			.join("\n"))
+	}
+	async fn read_latest_log(&self, instance_id: &str, limit: u64) -> Result<String> {
 		use tokio::io::{AsyncReadExt, AsyncSeekExt};
 		self.instance(instance_id).await?;
 		let directory = self.instance_path(instance_id)?.join("logs");
@@ -933,19 +960,17 @@ impl Engine {
 			return Err(Error::Invalid("Unsafe game log file".into()));
 		}
 		let mut file = tokio::fs::File::open(path).await?;
-		let start = metadata.len().saturating_sub(32_768);
+		let start = metadata.len().saturating_sub(limit);
 		file.seek(std::io::SeekFrom::Start(start)).await?;
 		let mut bytes = Vec::with_capacity((metadata.len() - start) as usize);
-		file.take(32_768).read_to_end(&mut bytes).await?;
+		file.take(limit).read_to_end(&mut bytes).await?;
 		let text = String::from_utf8_lossy(&bytes);
-		let text = if start == 0 {
-			text.as_ref()
+		Ok(if start == 0 {
+			text.into_owned()
 		} else {
-			text.split_once('\n').map_or("", |(_, rest)| rest)
-		};
-		Ok(crate::diagnostics::redact(&sanitize_game_log(
-			&readable_game_log(text),
-		)))
+			text.split_once('\n')
+				.map_or_else(String::new, |(_, rest)| rest.into())
+		})
 	}
 	pub async fn prepare_ely_runtime(&self, op: &Operation) -> Result<String> {
 		let release: serde_json::Value = self
@@ -1067,6 +1092,41 @@ fn loader_matches(
 	} else {
 		Ok(version.loaders.clone())
 	}
+}
+/// Minecraft 1.20 introduced `--quickPlay…`; older versions only know `--server` and `--port`.
+fn apply_launch_target(
+	game: &mut Vec<String>,
+	target: &crate::LaunchTarget,
+	arguments: Option<&Vec<Argument>>,
+) -> Result<()> {
+	let quick_play = arguments.is_some_and(|arguments| {
+		arguments.iter().any(|argument| {
+			matches!(argument, Argument::Ruled { rules, .. } if rules.iter().any(|rule| {
+				rule.features
+					.as_ref()
+					.is_some_and(|features| features.is_quick_play_singleplayer == Some(true))
+			}))
+		})
+	});
+	match target {
+		crate::LaunchTarget::World(folder) if quick_play => {
+			game.extend(["--quickPlaySingleplayer".into(), folder.clone()]);
+		}
+		crate::LaunchTarget::World(_) => {
+			return Err(Error::Invalid(
+				"сразу открыть мир можно только в Minecraft 1.20 и новее".into(),
+			));
+		}
+		crate::LaunchTarget::Server(address) => {
+			let (host, port) = crate::servers::parse_address(address)?;
+			if quick_play {
+				game.extend(["--quickPlayMultiplayer".into(), address.trim().into()]);
+			} else {
+				game.extend(["--server".into(), host, "--port".into(), port.to_string()]);
+			}
+		}
+	}
+	Ok(())
 }
 fn separator() -> &'static str {
 	if cfg!(windows) { ";" } else { ":" }

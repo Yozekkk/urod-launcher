@@ -42,7 +42,7 @@ test('only the low mode stops motion, whatever the animation speed is', () => {
 	assert.equal(root.dataset.performance, 'low')
 	for (const performance of ['standard', 'high']) {
 		applyCustomization({ ...defaults, animationSpeed: 1.5, performance, newYear: true })
-		assert.equal(styles.get('--ui-motion'), '1.5')
+		assert.equal(styles.get('--ui-motion'), '0.667')
 	}
 	assert.equal(root.dataset.season, 'new-year')
 })

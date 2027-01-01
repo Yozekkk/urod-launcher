@@ -1,6 +1,10 @@
 //! Read-only list of singleplayer worlds. The returned fields follow `api/worlds.rs` of Modrinth
-//! App; the bounded NBT reader is UrodLauncher's own, so no NBT dependency is needed.
-use crate::{Engine, Error, Result, files::unsafe_link};
+//! App.
+use crate::{
+	Engine, Error, Result,
+	files::unsafe_link,
+	nbt::{BYTE, COMPOUND, INT, LONG, Nbt, STRING},
+};
 use base64::{Engine as _, prelude::BASE64_STANDARD};
 use serde::Serialize;
 use std::{
@@ -12,7 +16,6 @@ const MAX_WORLDS: usize = 500;
 const MAX_LEVEL_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_NBT_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_ICON_BYTES: u64 = 512 * 1024;
-const MAX_NBT_DEPTH: usize = 64;
 /// Counting a huge world stops here and its size is reported as unknown.
 const MAX_SIZED_FILES: usize = 50_000;
 
@@ -182,12 +185,6 @@ fn parse_level(bytes: &[u8]) -> Option<Level> {
 	Some(level)
 }
 
-const BYTE: u8 = 1;
-const INT: u8 = 3;
-const LONG: u8 = 4;
-const STRING: u8 = 8;
-const COMPOUND: u8 = 10;
-
 #[derive(Clone, Copy)]
 enum Scope {
 	Root,
@@ -196,27 +193,10 @@ enum Scope {
 	Difficulty,
 }
 
-/// Cursor over uncompressed big-endian NBT. Every read is bounds-checked.
-struct Nbt<'a>(&'a [u8]);
-impl<'a> Nbt<'a> {
-	fn bytes(&mut self, count: usize) -> Option<&'a [u8]> {
-		let (head, tail) = self.0.split_at_checked(count)?;
-		self.0 = tail;
-		Some(head)
-	}
-	fn byte(&mut self) -> Option<u8> {
-		Some(self.bytes(1)?[0])
-	}
-	fn int(&mut self) -> Option<i32> {
-		Some(i32::from_be_bytes(self.bytes(4)?.try_into().ok()?))
-	}
-	fn length(&mut self) -> Option<usize> {
-		usize::try_from(self.int()?).ok()
-	}
-	fn string(&mut self) -> Option<String> {
-		let length = u16::from_be_bytes(self.bytes(2)?.try_into().ok()?);
-		Some(String::from_utf8_lossy(self.bytes(length.into())?).into_owned())
-	}
+trait LevelReader {
+	fn level(&mut self, scope: Scope, level: &mut Level) -> Option<()>;
+}
+impl LevelReader for Nbt<'_> {
 	fn level(&mut self, scope: Scope, level: &mut Level) -> Option<()> {
 		loop {
 			let tag = self.byte()?;
@@ -251,43 +231,6 @@ impl<'a> Nbt<'a> {
 				_ => self.skip(tag, 0)?,
 			}
 		}
-	}
-	fn skip(&mut self, tag: u8, depth: usize) -> Option<()> {
-		if depth > MAX_NBT_DEPTH {
-			return None;
-		}
-		let fixed = match tag {
-			BYTE => 1,
-			2 => 2,
-			INT | 5 => 4,
-			LONG | 6 => 8,
-			7 => self.length()?,
-			STRING => u16::from_be_bytes(self.bytes(2)?.try_into().ok()?).into(),
-			9 => {
-				let item = self.byte()?;
-				let count = self.length()?;
-				if item == 0 {
-					return Some(());
-				}
-				for _ in 0..count {
-					self.skip(item, depth + 1)?;
-				}
-				return Some(());
-			}
-			COMPOUND => loop {
-				let item = self.byte()?;
-				if item == 0 {
-					return Some(());
-				}
-				self.string()?;
-				self.skip(item, depth + 1)?;
-			},
-			11 => self.length()?.checked_mul(4)?,
-			12 => self.length()?.checked_mul(8)?,
-			_ => return None,
-		};
-		self.bytes(fixed)?;
-		Some(())
 	}
 }
 

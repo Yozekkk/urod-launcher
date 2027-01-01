@@ -984,7 +984,7 @@ dialog[open]::backdrop {
 	background: var(--figma-accent);
 	color: #fff;
 	font-size: calc(10px * var(--ui-text, 1));
-	font-weight: 400;
+	font-weight: var(--ui-font-weight, 400);
 }
 .library-import,
 .library-reset {
@@ -1046,7 +1046,11 @@ dialog[open]::backdrop {
 	background: transparent;
 }
 :root[data-card-style='glass'] .library-page .instance-card {
-	background: rgb(40 40 40 / calc(var(--ui-opacity, 1) * 0.6));
+	background: color-mix(
+		in srgb,
+		var(--figma-control) calc(var(--ui-opacity, 1) * 65%),
+		transparent
+	);
 	backdrop-filter: blur(12px);
 }
 .instance-card-link {
@@ -1079,7 +1083,7 @@ dialog[open]::backdrop {
 	overflow: hidden;
 	color: var(--figma-text);
 	font:
-		400 calc(12px * var(--ui-text, 1))/1.25 var(--ui-font),
+		var(--ui-font-weight, 400) calc(12px * var(--ui-text, 1))/1.25 var(--ui-font),
 		sans-serif;
 	letter-spacing: 0;
 	text-align: center;
@@ -1091,7 +1095,7 @@ dialog[open]::backdrop {
 	overflow: hidden;
 	color: var(--figma-muted-alt);
 	font:
-		400 calc(9px * var(--ui-text, 1))/1.25 var(--ui-font),
+		var(--ui-font-weight, 400) calc(9px * var(--ui-text, 1))/1.25 var(--ui-font),
 		sans-serif;
 	text-align: center;
 	text-overflow: ellipsis;
@@ -1595,7 +1599,7 @@ dialog::backdrop {
 	background: var(--figma-border);
 	color: var(--figma-text);
 	font:
-		400 calc(13px * var(--ui-text, 1)) var(--ui-font),
+		var(--ui-font-weight, 400) calc(13px * var(--ui-text, 1)) var(--ui-font),
 		sans-serif;
 	cursor: pointer;
 	transition:
@@ -1826,7 +1830,7 @@ dialog.modal.about-modal {
 	margin: 14px 0 0;
 	color: var(--figma-muted);
 	font-size: calc(13px * var(--ui-text, 1));
-	font-weight: 400;
+	font-weight: var(--ui-font-weight, 400);
 	cursor: pointer;
 }
 .modal .checkbox-row input {
@@ -1887,7 +1891,7 @@ dialog.modal.about-modal {
 	background: var(--figma-border);
 	color: var(--figma-muted);
 	font-size: calc(13px * var(--ui-text, 1));
-	font-weight: 400;
+	font-weight: var(--ui-font-weight, 400);
 	transition:
 		background-color var(--motion-base),
 		color var(--motion-base);
@@ -1913,6 +1917,9 @@ dialog.modal.about-modal {
 }
 :root[data-page-transition='slide'] .main-area > :is(section, .settings-view) {
 	animation: page-in var(--motion-slow) var(--ease-out-expo);
+}
+:root[data-page-transition='none'] .main-area > :is(section, .settings-view) {
+	animation: none;
 }
 @keyframes page-fade {
 	from {
@@ -1978,7 +1985,7 @@ dialog.modal.about-modal {
 	border-radius: calc(10px * var(--ui-round, 1));
 	background: var(--figma-border);
 	font-size: calc(12px * var(--ui-text, 1));
-	font-weight: 400;
+	font-weight: var(--ui-font-weight, 400);
 }
 .operation-panel > .button:hover:not(:disabled) {
 	background: var(--tone-hover);
@@ -1999,4 +2006,513 @@ dialog.modal.about-modal {
 }
 .figma-pack-window-section .figma-settings-window-row > input {
 	width: 100%;
+}
+
+/* Library: groups, favourites, views */
+.instance-groups {
+	display: flex;
+	flex-direction: column;
+	gap: 22px;
+}
+.instance-group > h2 {
+	margin: 0 0 12px;
+	font-size: calc(14px * var(--ui-text, 1));
+	font-weight: 500;
+}
+.instance-group > h2 button {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 2px 6px 2px 0;
+	border: 0;
+	border-radius: calc(8px * var(--ui-round, 1));
+	background: none;
+	color: var(--figma-text-soft);
+	font: inherit;
+	cursor: pointer;
+}
+.instance-group > h2 svg {
+	transition: transform var(--motion-base) var(--ease-out-expo);
+}
+.instance-group > h2 button[aria-expanded='false'] svg {
+	transform: rotate(-90deg);
+}
+.instance-group > h2 small {
+	color: var(--figma-muted);
+	font-size: calc(12px * var(--ui-text, 1));
+}
+.instance-favorite {
+	display: inline-block;
+	width: 11px;
+	height: 11px;
+	margin-right: 4px;
+	vertical-align: -1px;
+	fill: var(--accent-secondary);
+}
+.instance-card p span + .instance-playtime::before {
+	content: ' · ';
+}
+:root[data-show-playtime='false'] .instance-playtime {
+	display: none;
+}
+.library-views {
+	display: flex;
+	gap: 2px;
+	margin-left: auto;
+}
+.library-views button {
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 26px;
+	padding: 0;
+	border: 0;
+	border-radius: calc(8px * var(--ui-round, 1));
+	background: none;
+	color: var(--figma-muted);
+	cursor: pointer;
+	transition:
+		color var(--motion-base),
+		background-color var(--motion-base);
+}
+.library-views button:hover {
+	color: var(--figma-text);
+}
+.library-views button.selected {
+	background: var(--figma-control);
+	color: var(--figma-accent);
+}
+:root[data-library-view='compact'] .library-page .instance-grid {
+	grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+	gap: 10px;
+}
+:root[data-library-view='compact'] .instance-card p,
+:root[data-library-view='compact'] .instance-badge {
+	display: none;
+}
+:root[data-library-view='compact'] .instance-play {
+	right: 11px;
+	bottom: 34px;
+	width: 28px;
+	height: 28px;
+}
+:root[data-library-view='compact'][data-play-position='left'] .instance-play {
+	right: auto;
+	left: 11px;
+}
+:root[data-library-view='compact'] .instance-more {
+	top: 11px;
+	right: 11px;
+}
+:root[data-library-view='compact'] .instance-card-link {
+	padding: 6px 6px 9px;
+}
+:root[data-library-view='list'] .library-page .instance-grid {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+}
+:root[data-library-view='list'] .instance-card-link {
+	display: grid;
+	grid-template: auto auto / 44px minmax(0, 1fr);
+	column-gap: 12px;
+	align-items: center;
+	padding: 6px 200px 6px 6px;
+}
+:root[data-library-view='list'] .instance-cover {
+	grid-row: 1 / -1;
+}
+:root[data-library-view='list'] :is(.instance-card h2, .instance-card p) {
+	margin: 0;
+	text-align: left;
+}
+:root[data-library-view='list'] .instance-card h2 {
+	align-self: end;
+	font-size: calc(13px * var(--ui-text, 1));
+}
+:root[data-library-view='list'] .instance-card p {
+	align-self: start;
+	font-size: calc(11px * var(--ui-text, 1));
+}
+:root[data-library-view='list'] .instance-badge {
+	top: 50%;
+	right: 96px;
+	left: auto;
+	transform: translateY(-50%);
+}
+:root[data-library-view='list'] .instance-play {
+	top: calc(50% - 16px);
+	right: 10px;
+	bottom: auto;
+	left: auto;
+	width: 32px;
+	height: 32px;
+}
+:root[data-library-view='list'] .instance-more {
+	top: calc(50% - 12px);
+	right: 54px;
+	left: auto;
+}
+:root[data-cover-shape='square'] .instance-cover,
+:root[data-cover-shape='square'] .rail-instance :is(.instance-icon-image, .instance-icon-default) {
+	border-radius: 2px;
+}
+:root[data-cover-shape='circle'] .instance-cover,
+:root[data-cover-shape='circle'] .rail-instance :is(.instance-icon-image, .instance-icon-default) {
+	border-radius: 50%;
+}
+
+/* Instance page: servers, notes, log */
+.pack-notes {
+	max-height: 64px;
+	margin: 12px 0 0;
+	padding: 8px 12px;
+	border-left: 2px solid var(--accent-secondary);
+	background: var(--figma-control);
+	color: var(--figma-text-soft);
+	font-size: calc(11px * var(--ui-text, 1));
+	line-height: 1.4;
+	white-space: pre-wrap;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+.pack-list-title {
+	margin: 18px 0 8px;
+	font-size: calc(13px * var(--ui-text, 1));
+	font-weight: 500;
+}
+.pack-list-hint {
+	margin: 10px 0 0;
+	color: var(--figma-muted);
+	font-size: calc(11px * var(--ui-text, 1));
+}
+.server-form {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 16px 0 12px;
+}
+.server-form input {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 28px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: calc(20px * var(--ui-round, 1));
+	background: var(--figma-control);
+	color: var(--figma-text);
+	font: inherit;
+	font-size: calc(11px * var(--ui-text, 1));
+}
+.server-form input + input {
+	flex-grow: 1.4;
+}
+.server-form > button:not(.world-open),
+.pack-add-files {
+	flex: none;
+	padding: 6px 14px;
+	border: 0;
+	border-radius: calc(10px * var(--ui-round, 1));
+	background: var(--figma-border);
+	color: var(--figma-text);
+	font: inherit;
+	font-size: calc(10px * var(--ui-text, 1));
+	white-space: nowrap;
+	cursor: pointer;
+}
+.server-form > button:disabled,
+.pack-add-files:disabled,
+.world-open:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+.figma-pack-search-row {
+	gap: 12px;
+}
+.figma-pack-search-row .pack-check-updates {
+	margin-left: 0;
+}
+.pack-list-more {
+	margin-left: -8px;
+	font-size: 17px;
+}
+.figma-pack-categories {
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.figma-pack-log {
+	--log-size: calc(var(--ui-log-size, 10) * 1px * var(--ui-text, 1));
+}
+.figma-pack-log .figma-pack-log-lines > p {
+	font-size: var(--log-size);
+	line-height: 1.35;
+}
+.figma-pack-log-lines > p.errors {
+	color: var(--tone-danger);
+}
+.pack-log-action {
+	display: grid;
+	place-items: center;
+	flex: 0 0 24px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: calc(8px * var(--ui-round, 1));
+	background: none;
+	color: var(--figma-muted);
+	cursor: pointer;
+}
+.pack-log-action:hover:not(:disabled) {
+	background: var(--tone-raised);
+	color: var(--figma-text);
+}
+.pack-log-action:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+.pack-log-link {
+	margin: 0 5px 10px;
+	color: var(--figma-text);
+	font-size: calc(11px * var(--ui-text, 1));
+	user-select: all;
+	overflow-wrap: anywhere;
+}
+.pack-log-hints {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-height: 190px;
+	margin: 0 0 12px;
+	overflow: auto;
+}
+.pack-log-hints > div {
+	padding: 9px 12px;
+	border-left: 2px solid var(--accent-secondary);
+	border-radius: 2px;
+	background: var(--figma-panel);
+}
+.pack-log-hints strong {
+	font-size: calc(12px * var(--ui-text, 1));
+	font-weight: 500;
+}
+.pack-log-hints p {
+	margin: 3px 0 0;
+	color: var(--figma-muted);
+	font-size: calc(11px * var(--ui-text, 1));
+	line-height: 1.35;
+}
+.pack-version-form {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	width: min(100%, 380px);
+}
+.modal .pack-version-form label {
+	margin: 0;
+	display: grid;
+	grid-template-columns: 130px minmax(0, 1fr);
+	align-items: center;
+	gap: 10px;
+	color: var(--figma-muted);
+	font-size: calc(13px * var(--ui-text, 1));
+}
+.modal .pack-version-form select {
+	margin: 0;
+	min-width: 0;
+	height: 30px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: calc(10px * var(--ui-round, 1));
+	background: var(--figma-border);
+	color: var(--figma-text);
+	font: inherit;
+}
+.pack-version-form > div {
+	display: flex;
+	gap: 8px;
+}
+.pack-jvm,
+#manage-notes {
+	width: 100%;
+	margin-top: 10px;
+	padding: 10px 12px;
+	border: 0;
+	border-radius: calc(12px * var(--ui-round, 1));
+	background: var(--tone-sunken);
+	color: var(--figma-text);
+	font: inherit;
+	font-size: calc(12px * var(--ui-text, 1));
+	line-height: 1.4;
+	resize: vertical;
+}
+.pack-jvm {
+	font-family: ui-monospace, Consolas, monospace;
+}
+.context-menu {
+	max-height: calc(100vh - 16px);
+	overflow-y: auto;
+}
+.drop-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 200;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	background: rgb(0 0 0 / 62%);
+	pointer-events: none;
+}
+.drop-overlay > p {
+	margin: 0;
+	padding: 26px 34px;
+	border: 2px dashed var(--figma-accent);
+	border-radius: calc(18px * var(--ui-round, 1));
+	background: var(--tone-sunken);
+	color: var(--figma-text);
+	font-size: calc(16px * var(--ui-text, 1));
+	text-align: center;
+}
+
+/* Personal layout */
+:root[data-compact-header='true'] .launcher,
+:root[data-compact-header='true'] .launcher.is-pack-detail {
+	--header: 72px;
+}
+:root[data-show-news='false'] .launcher:not(.is-pack-detail) {
+	--news: 0px;
+}
+/* The catalog keeps its filters in the news column, even when the news are switched off. */
+.launcher.is-catalog,
+:root[data-show-news='false'] .launcher.is-catalog:not(.is-pack-detail) {
+	--news: 272px;
+}
+.figma-news.catalog-filters:not(.figma-pack-log) {
+	display: block;
+	overflow-y: auto;
+	scrollbar-gutter: stable;
+}
+@media (max-width: 1000px) {
+	.figma-news.catalog-filters:not(.figma-pack-log, .compact-open) {
+		display: none;
+	}
+	.figma-news.catalog-filters.compact-open {
+		position: fixed;
+		z-index: 30;
+		top: var(--header);
+		right: 0;
+		bottom: 0;
+		width: min(320px, calc(100vw - 76px));
+		box-shadow: -8px 0 24px #0008;
+	}
+}
+/* The mirrored grid moves the rail to the right at every window width; content keeps its order. */
+:root[data-rail-side='right'] .launcher {
+	direction: rtl;
+}
+:root[data-rail-side='right'] .launcher > * {
+	direction: ltr;
+}
+:root[data-contrast='high'] {
+	--figma-background: #000;
+	--figma-panel: #0a0a0a;
+	--figma-border: #6d6d72;
+	--figma-text-soft: #fff;
+	--figma-muted: #c9c9ce;
+	--figma-muted-alt: #c9c9ce;
+	--tone-label: #d5d5da;
+}
+:root[data-theme='light'][data-contrast='high'] {
+	--figma-background: #f1eef0;
+	--figma-panel: #fff;
+	--figma-border: #857d83;
+	--figma-text: #000;
+	--figma-text-soft: #000;
+	--figma-muted: #3b363d;
+	--figma-muted-alt: #3b363d;
+	--tone-label: #2f2b31;
+}
+:root[data-contrast='high'] .library-page .instance-card {
+	border-color: var(--figma-border);
+}
+
+/* The moving copy of the background is a separate layer, so only the compositor works. */
+.launcher {
+	position: relative;
+	isolation: isolate;
+}
+:root[data-background-motion='true']:is(
+		[data-background-type='gradient'],
+		[data-background-type='image']
+	)
+	.launcher:not(.no-motion) {
+	background-image: none;
+}
+:root[data-background-motion='true']:is(
+		[data-background-type='gradient'],
+		[data-background-type='image']
+	)
+	.launcher:not(.no-motion)::before {
+	content: '';
+	position: absolute;
+	inset: -7%;
+	z-index: -2;
+	background-image: linear-gradient(var(--ui-bg-overlay), var(--ui-bg-overlay)), var(--ui-bg-image);
+	background-position: center, var(--ui-bg-position);
+	background-size: cover, var(--ui-bg-size);
+	animation: background-drift 48s ease-in-out infinite alternate;
+	pointer-events: none;
+}
+@keyframes background-drift {
+	from {
+		transform: translate(-3%, -2%) scale(1.02);
+	}
+	to {
+		transform: translate(3%, 2%) scale(1.08);
+	}
+}
+:root:not([data-background-pattern='none']) .launcher::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background-image: var(--pattern-image);
+	background-size: var(--pattern-size);
+	opacity: calc(var(--ui-pattern, 0.3) * 0.4);
+	pointer-events: none;
+}
+:root:not([data-background-pattern='none']) :is(.app-header, .figma-news, .app-sidebar) {
+	background-color: transparent;
+}
+:root:not([data-background-pattern='none'])[data-background-type='solid'] .main-area {
+	background: color-mix(in srgb, var(--figma-panel) 72%, transparent);
+}
+:root[data-background-pattern='dots'] {
+	--pattern-image: radial-gradient(circle, var(--figma-text) 1.2px, transparent 1.6px);
+	--pattern-size: 18px 18px;
+}
+:root[data-background-pattern='grid'] {
+	--pattern-image:
+		linear-gradient(var(--figma-text) 1px, transparent 1px),
+		linear-gradient(90deg, var(--figma-text) 1px, transparent 1px);
+	--pattern-size: 32px 32px;
+}
+:root[data-background-pattern='stripes'] {
+	--pattern-image: repeating-linear-gradient(135deg, var(--figma-text) 0 1px, transparent 1px 12px);
+	--pattern-size: auto;
+}
+:root[data-background-pattern='blocks'] {
+	--pattern-image: conic-gradient(
+		var(--figma-text) 25%,
+		transparent 0 50%,
+		var(--figma-text) 0 75%,
+		transparent 0
+	);
+	--pattern-size: 48px 48px;
+}
+:root[data-background-pattern='blocks'] .launcher::after {
+	opacity: calc(var(--ui-pattern, 0.3) * 0.16);
+}
+@media (prefers-reduced-motion: reduce) {
+	.launcher::before {
+		animation: none !important;
+	}
 }

@@ -10,9 +10,10 @@ use tauri_plugin_opener::OpenerExt;
 use urod_app_lib::{GameIdentity, GameSession};
 use urod_launcher::diagnostics;
 use urod_launcher_core::{
-	ContentInstall, ContentUpdate, CreateInstance, EditionAvailability, Engine, GameVersion,
-	InstalledContent, Instance, LaunchIdentity, Loader, LoaderVersion, Operation, Progress,
-	ProjectSummary, RunningGame, SearchRequest, SearchResult, UpdatePlan, World,
+	CategoryTag, ContentInstall, ContentUpdate, CreateInstance, EditionAvailability, Engine,
+	GameVersion, InstalledContent, Instance, LaunchIdentity, LaunchTarget, Loader, LoaderVersion,
+	Operation, Progress, ProjectSummary, RunningGame, SearchRequest, SearchResult, UpdatePlan,
+	World,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -29,14 +30,14 @@ pub(crate) fn core_error(error: urod_launcher_core::Error) -> String {
 		other => format!("Не удалось выполнить операцию: {other}"),
 	}
 }
-async fn engine(
+pub(crate) async fn engine(
 	window: &tauri::WebviewWindow,
 	state: &tauri::State<'_, AppState>,
 ) -> Result<Arc<Engine>> {
 	local(window)?;
 	state.engine().await
 }
-fn job<F, Fut>(
+pub(crate) fn job<F, Fut>(
 	app: tauri::AppHandle,
 	engine: Arc<Engine>,
 	kind: &str,
@@ -429,6 +430,7 @@ pub async fn core_launch(
 	app: tauri::AppHandle,
 	state: tauri::State<'_, AppState>,
 	instance_id: String,
+	target: Option<LaunchTarget>,
 ) -> Result<RunningGame> {
 	let started = std::time::Instant::now();
 	if let Some(hub) = diagnostics::hub() {
@@ -498,6 +500,7 @@ pub async fn core_launch(
 			.window_width
 			.zip(snapshot.settings.window_height),
 		snapshot.settings.fullscreen,
+		target,
 	);
 	tokio::pin!(launch);
 	let mut tick = tokio::time::interval(std::time::Duration::from_millis(500));
@@ -508,6 +511,9 @@ pub async fn core_launch(
 					let _ = app.emit_to("main", "core-progress", progress);
 				}
 				if let Some(hub) = diagnostics::hub() { hub.emit(if result.is_ok() { "SUCCESS" } else { "ERROR" }, "minecraft", "launch_finished", if result.is_ok() { "Minecraft process started" } else { "Minecraft launch failed" }, Some(started.elapsed().as_millis() as u64)); }
+				if result.is_ok() {
+					leave_for_game(&window, &e, &snapshot.settings.launch_behavior);
+				}
 				return result.map_err(core_error);
 			}
 			_ = tick.tick() => {
@@ -516,6 +522,37 @@ pub async fn core_launch(
 				}
 			}
 		}
+	}
+}
+/// Gets the launcher out of the way of the game. A hidden window returns when the game ends.
+fn leave_for_game(window: &tauri::WebviewWindow, engine: &Arc<Engine>, behavior: &str) {
+	match behavior {
+		"minimize" => {
+			let _ = window.minimize();
+		}
+		"hide" => {
+			if window.hide().is_err() {
+				return;
+			}
+			#[cfg(windows)]
+			crate::set_page_visible(&window.as_ref().window(), false);
+			let window = window.clone();
+			let engine = engine.clone();
+			tauri::async_runtime::spawn(async move {
+				while engine.has_running_games().await {
+					tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+					// The player opened the launcher again, so it is no longer hidden for the game.
+					if window.is_visible().unwrap_or(true) {
+						return;
+					}
+				}
+				#[cfg(windows)]
+				crate::set_page_visible(&window.as_ref().window(), true);
+				let _ = window.show();
+				let _ = window.set_focus();
+			});
+		}
+		_ => {}
 	}
 }
 #[tauri::command]
@@ -589,7 +626,7 @@ pub async fn core_categories(
 	window: tauri::WebviewWindow,
 	state: tauri::State<'_, AppState>,
 	kind: String,
-) -> Result<Vec<String>> {
+) -> Result<Vec<CategoryTag>> {
 	engine(&window, &state)
 		.await?
 		.categories(&kind)
@@ -718,8 +755,10 @@ async fn pick(app: tauri::AppHandle, save: bool, icon: bool) -> Result<Option<Pa
 		});
 		let dialog = if icon {
 			dialog.add_filter("PNG", &["png"])
-		} else {
+		} else if save {
 			dialog.add_filter("Minecraft modpack", &["mrpack"])
+		} else {
+			dialog.add_filter("Minecraft modpack", &["mrpack", "zip"])
 		};
 		let selected = if save {
 			dialog
@@ -750,9 +789,9 @@ pub async fn pick_import_pack(
 	};
 	if !path
 		.extension()
-		.is_some_and(|e| e.eq_ignore_ascii_case("mrpack"))
+		.is_some_and(|e| e.eq_ignore_ascii_case("mrpack") || e.eq_ignore_ascii_case("zip"))
 	{
-		return Err("Выберите файл .mrpack".into());
+		return Err("Выберите файл .mrpack или .zip".into());
 	}
 	let path = tokio::fs::canonicalize(path)
 		.await
@@ -798,7 +837,11 @@ pub async fn pick_export_pack(
 		.insert(path.clone(), FileGrant::Export);
 	Ok(Some(path.to_string_lossy().into_owned()))
 }
-async fn grant(state: &tauri::State<'_, AppState>, path: &str, kind: FileGrant) -> Result<PathBuf> {
+pub(crate) async fn grant(
+	state: &tauri::State<'_, AppState>,
+	path: &str,
+	kind: FileGrant,
+) -> Result<PathBuf> {
 	let path = PathBuf::from(path);
 	if state.file_grants.lock().await.get(&path).copied() != Some(kind) {
 		return Err("Сначала выберите файл через диалог лаунчера".into());

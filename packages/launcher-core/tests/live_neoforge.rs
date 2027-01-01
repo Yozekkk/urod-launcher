@@ -24,6 +24,7 @@ async fn install_neoforge_21_1_250() {
 			window_height: None,
 			fullscreen: None,
 			java_path: None,
+			jvm_args: String::new(),
 		})
 		.await
 		.expect("create instance");

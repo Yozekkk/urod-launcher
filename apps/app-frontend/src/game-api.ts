@@ -36,7 +36,14 @@ export type Instance = {
 	icon?: string | null
 	mod_count?: number
 	last_played?: number | null
-}
+	jvm_args?: string
+	/** Observed play time of every account. */
+	played_ms?: number
+} & Partial<InstanceDetails>
+/** How the player organises the library; it can change even while the game runs. */
+export type InstanceDetails = { favorite: boolean; group: string | null; notes: string }
+/** Where the game goes right after the start. */
+export type LaunchTarget = { world: string } | { server: string }
 export type CreateInstance = {
 	name: string
 	game_version: string
@@ -47,6 +54,7 @@ export type CreateInstance = {
 	window_height?: number | null
 	fullscreen?: boolean | null
 	java_path: string | null
+	jvm_args?: string
 }
 export type InstalledContent = {
 	id: string
@@ -72,14 +80,21 @@ export const contentKindNames: Record<string, string> = {
 export type SearchRequest = {
 	query: string
 	kind: ContentKind
-	game_version: string | null
-	loader: string | null
-	category: string | null
+	/** Any of these. */
+	game_versions: string[]
+	loaders: string[]
+	/** All of these. */
+	categories: string[]
+	excluded_categories: string[]
+	excluded_projects: string[]
+	environments: string[]
+	open_source: boolean
 	sort: string
 	channel: 'stable' | 'beta'
 	offset: number
 	limit: number
 }
+export type SideSupport = 'required' | 'optional' | 'unsupported' | 'unknown'
 export type SearchHit = {
 	project_id: string
 	slug: string
@@ -88,11 +103,17 @@ export type SearchHit = {
 	author: string
 	icon_url: string | null
 	downloads: number
+	follows?: number
 	categories: string[]
+	display_categories?: string[]
 	versions: string[]
+	date_created?: string
 	date_modified: string
 	project_type: string
+	client_side?: SideSupport
+	server_side?: SideSupport
 }
+export type CategoryTag = { name: string; header: string }
 export type SearchResult = { hits: SearchHit[]; offset: number; total_hits: number }
 export type Project = {
 	id: string
@@ -194,6 +215,24 @@ export type World = {
 	hardcore: boolean
 	version: string | null
 }
+export type WorldBackup = { file: string; world: string; created_at: number; size_bytes: number }
+export type Server = { index: number; name: string; address: string; icon: string | null }
+export type ServerStatus = {
+	online: number | null
+	max: number | null
+	motd: string
+	version: string | null
+	latency_ms: number
+}
+export type StorageUsage = {
+	instances: number
+	minecraft: number
+	java: number
+	backups: number
+	history: number
+	trash: number
+	logs: number
+}
 export type ProjectSummary = { id: string; slug: string; title: string; icon_url: string | null }
 export type JavaRuntime = { path: string; major: number; architecture: string }
 export const gameApi = {
@@ -250,14 +289,46 @@ export const gameApi = {
 	installModpack: (projectId: string, versionId: string, name: string) =>
 		invoke<string>('core_install_modpack', { projectId, versionId, name }),
 	installGame: (instanceId: string) => invoke<string>('core_install_game', { instanceId }),
-	launch: (instanceId: string) => invoke<RunningGame>('core_launch', { instanceId }),
+	launch: (instanceId: string, target: LaunchTarget | null = null) =>
+		invoke<RunningGame>('core_launch', { instanceId, target }),
+	setDetails: (instanceId: string, details: InstanceDetails) =>
+		invoke<Instance>('core_set_instance_details', { instanceId, details }),
+	servers: (instanceId: string) => invoke<Server[]>('core_servers', { instanceId }),
+	addServer: (instanceId: string, name: string, address: string) =>
+		invoke<Server[]>('core_add_server', { instanceId, name, address }),
+	removeServer: (instanceId: string, server: Server) =>
+		invoke<Server[]>('core_remove_server', {
+			instanceId,
+			index: server.index,
+			address: server.address,
+		}),
+	pingServer: (address: string) => invoke<ServerStatus>('core_ping_server', { address }),
+	worldBackups: (instanceId: string) => invoke<WorldBackup[]>('core_world_backups', { instanceId }),
+	backupWorld: (instanceId: string, folder: string) =>
+		invoke<WorldBackup[]>('core_backup_world', { instanceId, folder }),
+	restoreWorld: (instanceId: string, file: string) =>
+		invoke<string>('core_restore_world', { instanceId, file }),
+	deleteWorld: (instanceId: string, folder: string) =>
+		invoke<void>('core_delete_world', { instanceId, folder }),
+	deleteWorldBackup: (instanceId: string, file: string) =>
+		invoke<WorldBackup[]>('core_delete_world_backup', { instanceId, file }),
+	pickContentFiles: () => invoke<string[]>('pick_content_files'),
+	addFiles: (instanceId: string, paths: string[]) =>
+		invoke<string>('core_add_files', { instanceId, paths }),
+	findUntrackedContent: (instanceId: string) =>
+		invoke<number>('core_find_untracked_content', { instanceId }),
+	shareLog: (instanceId: string) => invoke<string>('core_share_log', { instanceId }),
+	storageUsage: () => invoke<StorageUsage>('core_storage_usage'),
+	emptyTrash: () => invoke<void>('core_empty_trash'),
+	clearLogs: () => invoke<void>('core_clear_logs'),
+	createShortcut: (instanceId: string) => invoke<string>('core_create_shortcut', { instanceId }),
 	stop: (instanceId: string) => invoke<void>('core_stop', { instanceId }),
 	jobs: () => invoke<Progress[]>('core_jobs'),
 	cancel: (jobId: string) => invoke<void>('core_cancel', { jobId }),
 	gameVersions: () => invoke<GameVersion[]>('core_game_versions'),
 	loaderVersions: (loader: Loader, gameVersion: string) =>
 		invoke<LoaderVersion[]>('core_loader_versions', { loader, gameVersion }),
-	categories: (kind: ContentKind) => invoke<string[]>('core_categories', { kind }),
+	categories: (kind: ContentKind) => invoke<CategoryTag[]>('core_categories', { kind }),
 	openFolder: (instanceId: string) => invoke<void>('core_open_folder', { instanceId }),
 	openBackupFolder: () => invoke<void>('core_open_backup_folder'),
 	pickIcon: (instanceId: string) => invoke<Instance | null>('pick_instance_icon', { instanceId }),

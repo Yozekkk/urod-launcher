@@ -78,7 +78,7 @@
 	white-space: nowrap;
 	color: var(--figma-muted);
 	font:
-		400 calc(18px * var(--ui-text, 1))/1.2 var(--ui-font),
+		var(--ui-font-weight, 400) calc(18px * var(--ui-text, 1))/1.2 var(--ui-font),
 		sans-serif;
 }
 .figma-pack-header > b {
@@ -128,7 +128,7 @@
 	background: transparent;
 	color: var(--figma-muted);
 	font:
-		400 calc(16px * var(--ui-text, 1))/1.2 var(--ui-font),
+		var(--ui-font-weight, 400) calc(16px * var(--ui-text, 1))/1.2 var(--ui-font),
 		sans-serif;
 	text-align: left;
 	cursor: pointer;
@@ -200,7 +200,7 @@
 	background: var(--figma-border);
 	color: var(--figma-text);
 	font:
-		400 calc(14px * var(--ui-text, 1)) var(--ui-font),
+		var(--ui-font-weight, 400) calc(14px * var(--ui-text, 1)) var(--ui-font),
 		sans-serif;
 }
 .figma-pack-button {
@@ -235,7 +235,7 @@
 	margin: 0;
 	color: var(--figma-muted);
 	font:
-		400 calc(13px * var(--ui-text, 1))/1.2 var(--ui-font),
+		var(--ui-font-weight, 400) calc(13px * var(--ui-text, 1))/1.2 var(--ui-font),
 		sans-serif;
 }
 .figma-pack-icon {
@@ -312,7 +312,7 @@
 	margin: 2px 0 0;
 	color: var(--figma-muted);
 	font:
-		400 calc(13px * var(--ui-text, 1))/1.2 var(--ui-font),
+		var(--ui-font-weight, 400) calc(13px * var(--ui-text, 1))/1.2 var(--ui-font),
 		sans-serif;
 }
 .figma-pack-window-intro .figma-settings-switch {
@@ -343,7 +343,7 @@
 	margin: 2px 0 0;
 	color: var(--figma-muted);
 	font:
-		400 calc(13px * var(--ui-text, 1))/1.2 var(--ui-font),
+		var(--ui-font-weight, 400) calc(13px * var(--ui-text, 1))/1.2 var(--ui-font),
 		sans-serif;
 }
 .figma-pack-override-intro .figma-settings-switch {
@@ -384,7 +384,7 @@
 	background: var(--figma-border);
 	color: var(--figma-text);
 	font:
-		400 calc(14px * var(--ui-text, 1)) var(--ui-font),
+		var(--ui-font-weight, 400) calc(14px * var(--ui-text, 1)) var(--ui-font),
 		sans-serif;
 }
 .figma-pack-java-path input:disabled,
@@ -427,7 +427,7 @@
 	margin: 0;
 	color: var(--figma-muted);
 	font:
-		400 calc(12px * var(--ui-text, 1)) var(--ui-font),
+		var(--ui-font-weight, 400) calc(12px * var(--ui-text, 1)) var(--ui-font),
 		sans-serif;
 }
 .figma-pack-window-section > .figma-settings-window-row + .figma-settings-window-row,
@@ -455,7 +455,7 @@
 	flex: 0 0 auto;
 	color: var(--figma-muted);
 	font:
-		400 calc(13px * var(--ui-text, 1)) var(--ui-font),
+		var(--ui-font-weight, 400) calc(13px * var(--ui-text, 1)) var(--ui-font),
 		sans-serif;
 }
 .figma-pack-memory output,
@@ -527,7 +527,7 @@
 .figma-settings-window-row small {
 	margin-top: 3px;
 	font-size: calc(13px * var(--ui-text, 1));
-	font-weight: 400;
+	font-weight: var(--ui-font-weight, 400);
 }
 .figma-settings-window-row input {
 	width: 270px;
@@ -539,7 +539,7 @@
 	background: var(--figma-border);
 	color: var(--figma-text);
 	font:
-		400 calc(14px * var(--ui-text, 1)) var(--ui-font),
+		var(--ui-font-weight, 400) calc(14px * var(--ui-text, 1)) var(--ui-font),
 		sans-serif;
 }
 .figma-settings-window-row input::placeholder {
@@ -783,7 +783,7 @@ body {
 	white-space: nowrap;
 	color: var(--figma-text);
 	font-size: calc(10px * var(--ui-text, 1));
-	font-weight: 400;
+	font-weight: var(--ui-font-weight, 400);
 }
 .figma-pack-item-name small,
 .figma-pack-item-version small {
@@ -866,7 +866,7 @@ body {
 }
 .figma-pack-bottom strong {
 	font-size: calc(16px * var(--ui-text, 1));
-	font-weight: 400;
+	font-weight: var(--ui-font-weight, 400);
 }
 .figma-pack-bottom small {
 	color: var(--figma-muted-alt);

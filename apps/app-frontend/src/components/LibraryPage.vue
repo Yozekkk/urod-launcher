@@ -2,11 +2,14 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { operationTitle, operationMessage } from '../operation-labels'
 import AppIcon from './AppIcon.vue'
+import MenuIcon from './ui/MenuIcon.vue'
 import InstanceIcon from './InstanceIcon.vue'
 import LibraryGrid from './library/LibraryGrid.vue'
 import LibrarySkeleton from './library/LibrarySkeleton.vue'
 import LibraryToolbar from './library/LibraryToolbar.vue'
+import ServersList from './library/ServersList.vue'
 import WorldsList from './library/WorldsList.vue'
+import ContextMenu from './ui/ContextMenu.vue'
 import OperationPanel from './OperationPanel.vue'
 import {
 	gameApi,
@@ -23,8 +26,10 @@ import { useInstanceMenu } from '../instance-menu-host'
 import { library } from '../library-store'
 import { isReady, modCountLabel } from '../library-view'
 import { libraryFilter } from '../library-filter'
+import { contentListText } from '../content-list'
 import { usePageLoading } from '../loading-bar'
 import type { MenuItem } from '../instance-menu'
+import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import type { OfficialUpdateStatus, Settings } from '../models'
 import { notify } from '../notifications'
 
@@ -35,6 +40,8 @@ const props = defineProps<{
 	operations: GameOperations
 }>()
 const emit = defineEmits<{ 'open-log': [] }>()
+/** Grid, list or compact tiles of the library. */
+const view = defineModel<string>('view', { required: true })
 const actions = useInstanceActions()
 const menu = useInstanceMenu()
 const { busy, error, run: operation, isBusy: instanceBusy, installOrPlay } = actions
@@ -43,7 +50,7 @@ const { instances, loading, loaded } = library
 usePageLoading(loading)
 const contentLoading = ref(false)
 const checkingUpdates = ref(false)
-const packTab = ref<'content' | 'worlds'>('content')
+const packTab = ref<'content' | 'worlds' | 'servers'>('content')
 /** Project icons by Modrinth id; content added by hand keeps the neutral icon. */
 const icons = ref<Record<string, string>>({})
 const mods = ref<InstalledContent[]>([])
@@ -67,7 +74,8 @@ const rollbackAvailable = ref(false)
 const removingMod = ref<InstalledContent | null>(null)
 const selectedUpdateIds = ref<string[]>([])
 const modFilter = ref('')
-const modCategory = ref<'all' | 'mod' | 'shader' | 'resourcepack'>('all')
+const modCategory = ref<'all' | 'mod' | 'shader' | 'resourcepack' | 'disabled' | 'updates'>('all')
+const listMenu = ref<InstanceType<typeof ContextMenu> | null>(null)
 let contentGeneration = 0
 let mounted = true
 let rollbackGeneration = 0
@@ -76,7 +84,15 @@ const current = computed(() => instances.value.find((instance) => instance.id ==
 const visibleMods = computed(() =>
 	mods.value
 		.filter((mod) => mod.name.toLowerCase().includes(modFilter.value.toLowerCase()))
-		.filter((mod) => modCategory.value === 'all' || mod.kind === modCategory.value)
+		.filter(
+			(mod) =>
+				modCategory.value === 'all' ||
+				(modCategory.value === 'disabled'
+					? !mod.enabled
+					: modCategory.value === 'updates'
+						? updates.value.some((update) => update.content_id === mod.id)
+						: mod.kind === modCategory.value),
+		)
 		.sort((a, b) => a.name.localeCompare(b.name, 'ru')),
 )
 const localJobs = computed(() =>
@@ -261,6 +277,83 @@ async function toggleMod(mod: InstalledContent) {
 	if (await operation(() => gameApi.toggleContent(mod.id, !mod.enabled)))
 		await loadContent(props.detail, true)
 }
+/** Switches every listed file, so a search or a category limits what changes. */
+async function toggleVisible(enabled: boolean) {
+	const targets = visibleMods.value.filter((mod) => !mod.managed && mod.enabled !== enabled)
+	if (
+		await operation(async () => {
+			for (const mod of targets) await gameApi.toggleContent(mod.id, enabled)
+		})
+	)
+		notify({ text: `${enabled ? 'Включено' : 'Выключено'} файлов: ${targets.length}` })
+	await loadContent(props.detail, true)
+}
+async function findManualFiles() {
+	const instance = current.value
+	if (!instance) return
+	let found = 0
+	if (await operation(async () => (found = await gameApi.findUntrackedContent(instance.id)))) {
+		notify({
+			type: found ? 'success' : 'info',
+			text: found
+				? `Добавлено в список файлов: ${found}`
+				: 'Все файлы из папок сборки уже есть в списке',
+		})
+		await loadContent(instance.id, true)
+	}
+}
+async function copyList(format: 'text' | 'markdown') {
+	try {
+		await writeText(contentListText(mods.value, format))
+		notify({ text: 'Список скопирован' })
+	} catch {
+		notify({ type: 'error', text: 'Не удалось скопировать список' })
+	}
+}
+function openListMenu(event: MouseEvent) {
+	const instance = current.value
+	if (!instance) return
+	const locked = busy.value || instanceBusy(instance.id) || instance.status === 'running'
+	const free = visibleMods.value.filter((mod) => !mod.managed)
+	void listMenu.value?.show(
+		event,
+		[
+			{
+				id: 'enable',
+				label: 'Включить показанное',
+				icon: 'enable',
+				disabled: locked || free.every((mod) => mod.enabled),
+			},
+			{
+				id: 'disable',
+				label: 'Выключить показанное',
+				icon: 'disable',
+				disabled: locked || !free.some((mod) => mod.enabled),
+			},
+			{ type: 'divider' },
+			{ id: 'scan', label: 'Найти добавленное вручную', icon: 'scan', disabled: locked },
+			{ id: 'text', label: 'Скопировать список', icon: 'clipboard', disabled: !mods.value.length },
+			{
+				id: 'markdown',
+				label: 'Скопировать со ссылками',
+				icon: 'clipboard',
+				disabled: !mods.value.length,
+			},
+		],
+		'Список контента',
+		event.currentTarget as HTMLElement,
+	)
+}
+function performListAction(id: string) {
+	const handlers: Record<string, () => unknown> = {
+		enable: () => toggleVisible(true),
+		disable: () => toggleVisible(false),
+		scan: findManualFiles,
+		text: () => copyList('text'),
+		markdown: () => copyList('markdown'),
+	}
+	void handlers[id]?.()
+}
 async function removeMod() {
 	if (
 		removingMod.value &&
@@ -360,7 +453,7 @@ onUnmounted(() => {
 
 <template>
 	<section class="page library-page" :class="{ 'figma-pack-page': !!current }">
-		<LibraryToolbar v-if="!detail" v-model="libraryFilter" />
+		<LibraryToolbar v-if="!detail" v-model="libraryFilter" v-model:view="view" />
 		<div v-if="error || operations.error.value" class="banner error inline-banner" role="alert">
 			{{ error || operations.error.value
 			}}<button class="icon-button" aria-label="Закрыть ошибку" @click="dismissError">
@@ -402,6 +495,13 @@ onUnmounted(() => {
 					>
 						<i style="--icon: url('/figma/46b9c.svg')" />Миры
 					</button>
+					<button
+						:class="{ selected: packTab === 'servers' }"
+						:aria-pressed="packTab === 'servers'"
+						@click="packTab = 'servers'"
+					>
+						<MenuIcon name="server" :size="14" />Серверы
+					</button>
 					<button class="figma-pack-mobile-log" @click="emit('open-log')">Журнал</button>
 					<button
 						class="figma-pack-more"
@@ -432,7 +532,19 @@ onUnmounted(() => {
 						Посмотреть
 					</button>
 				</div>
-				<WorldsList v-if="packTab === 'worlds'" :key="current.id" :instance-id="current.id" />
+				<p v-if="current.notes" class="pack-notes">{{ current.notes }}</p>
+				<WorldsList
+					v-if="packTab === 'worlds'"
+					:key="current.id"
+					:instance="current"
+					:has-account="!!accountName"
+				/>
+				<ServersList
+					v-else-if="packTab === 'servers'"
+					:key="`servers-${current.id}`"
+					:instance="current"
+					:has-account="!!accountName"
+				/>
 				<template v-else>
 					<div class="figma-pack-search-row">
 						<input
@@ -441,7 +553,15 @@ onUnmounted(() => {
 							aria-label="Поиск контента сборки"
 							placeholder="Поиск"
 						/>
-						<a :href="`#/content?instance=${current.id}`">Добавить файлы</a>
+						<a :href="`#/content?instance=${current.id}`">Каталог</a>
+						<button
+							class="pack-add-files"
+							title="Добавить моды, наборы ресурсов и шейдеры с диска. Файлы можно и перетащить в окно."
+							:disabled="busy || instanceBusy(current.id) || current.status === 'running'"
+							@click="actions.addFiles(current)"
+						>
+							Добавить файлы
+						</button>
 						<button
 							class="pack-check-updates"
 							:class="{ spinning: checkingUpdates }"
@@ -452,6 +572,15 @@ onUnmounted(() => {
 						>
 							<AppIcon name="refresh" :size="16" />
 						</button>
+						<button
+							class="pack-check-updates pack-list-more"
+							aria-label="Действия со списком"
+							aria-haspopup="menu"
+							title="Действия со списком"
+							@click="openListMenu"
+						>
+							⋯
+						</button>
 					</div>
 					<div class="figma-pack-categories" aria-label="Категории контента">
 						<span>Названия (А-Я)</span>
@@ -461,6 +590,8 @@ onUnmounted(() => {
 								['mod', 'Моды'],
 								['shader', 'Шейдеры'],
 								['resourcepack', 'Наборы ресурсов'],
+								['disabled', 'Выключенные'],
+								['updates', 'С обновлением'],
 							] as const"
 							:key="entry[0]"
 							:class="{ selected: modCategory === entry[0] }"
@@ -597,6 +728,7 @@ onUnmounted(() => {
 			:has-account="!!accountName"
 			:official-updates="officialUpdateStatus"
 		/>
+		<ContextMenu ref="listMenu" @select="performListAction" />
 		<dialog
 			ref="editionUpdateDialog"
 			class="modal update-dialog"

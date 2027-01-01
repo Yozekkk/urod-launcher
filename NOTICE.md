@@ -67,4 +67,20 @@ https://github.com/modrinth/code at 85152a911e0b7850f758339d1ccd7560364c82a4
 - World list fields in `packages/launcher-core/src/worlds.rs` follow
   `packages/app-lib/src/api/worlds.rs`; the bounded NBT reader is original.
 
+Catalog, December 2026. The layout and behaviour of the project browser are adapted from
+Modrinth App, Copyright Rinth, Inc. and contributors, GPL-3.0-only, taken from
+https://github.com/modrinth/code at 40db6f53103793ff08b8b725e09094a7091bba91
+(2026-12-21), and rewritten for UrodLauncher:
+
+- `components/ContentPage.vue`, `catalog/filters.ts`:
+  `packages/ui/src/layouts/shared/browse-tab/*`,
+  `apps/app-frontend/src/features/browse/*`, `packages/ui/src/utils/search.ts`,
+  `packages/ui/src/components/base/Pagination.vue`.
+- `components/catalog/{FilterPanel,FilterSection}.vue`: `SearchSidebarFilter.vue`,
+  `SearchFilterOption.vue`; `components/catalog/ProjectRow.vue`: `ProjectCard.vue`.
+- `components/catalog/InstallDialog.vue`:
+  `packages/ui/src/layouts/shared/content-tab/components/modals/ContentInstallModal.vue`.
+- `catalog/tag-icons.ts`: category and loader icons from `packages/assets/icons/tags`;
+  category names in `catalog/tags.ts`: the Russian locale of `packages/ui`.
+
 Modrinth names, logos, default skin packs and other artwork are not included.

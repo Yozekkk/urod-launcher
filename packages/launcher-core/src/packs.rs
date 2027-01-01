@@ -27,6 +27,11 @@ struct PackFile {
 	#[serde(default)]
 	env: BTreeMap<String, String>,
 }
+/// Folders of an archive whose files go into the instance. A client file replaces a common one.
+struct PackFolders {
+	client: Option<String>,
+	common: String,
+}
 impl Engine {
 	pub async fn import_pack(&self, path: &Path, name: &str, op: &Operation) -> Result<Instance> {
 		let _guard = self.mutation.lock().await;
@@ -37,6 +42,9 @@ impl Engine {
 		let mut archive = zip::ZipArchive::new(std::fs::File::open(path)?)?;
 		if archive.len() > 20000 {
 			return Err(Error::Invalid("modpack archive has too many files".into()));
+		}
+		if let Some(pack) = crate::prism::read(&mut archive)? {
+			return self.import_prism(archive, pack, name, op).await;
 		}
 		let mut index_bytes = Vec::new();
 		archive
@@ -93,10 +101,61 @@ impl Engine {
 				window_height: None,
 				fullscreen: None,
 				java_path: None,
+				jvm_args: String::new(),
 			})
 			.await?;
-		let result = self.import_into(archive, index, &instance, op).await;
-		if let Err(error) = result {
+		let folders = PackFolders {
+			client: Some("client-overrides/".into()),
+			common: "overrides/".into(),
+		};
+		self.finish_import(archive, index.files, folders, instance, op)
+			.await
+	}
+	async fn import_prism(
+		&self,
+		archive: zip::ZipArchive<std::fs::File>,
+		pack: crate::prism::PrismPack,
+		name: &str,
+		op: &Operation,
+	) -> Result<Instance> {
+		let maximum = crate::resources::memory_budget().maximum_mb;
+		let instance = self
+			.create_instance(CreateInstance {
+				name: if name.trim().is_empty() {
+					pack.name
+				} else {
+					name.into()
+				},
+				game_version: pack.minecraft,
+				loader: pack.loader,
+				loader_version: pack.loader_version,
+				memory_mb: pack.memory_mb.unwrap_or(4096).clamp(512, maximum),
+				window_width: None,
+				window_height: None,
+				fullscreen: None,
+				java_path: None,
+				jvm_args: String::new(),
+			})
+			.await?;
+		let folders = PackFolders {
+			client: None,
+			common: pack.game_folder,
+		};
+		self.finish_import(archive, Vec::new(), folders, instance, op)
+			.await
+	}
+	async fn finish_import(
+		&self,
+		archive: zip::ZipArchive<std::fs::File>,
+		files: Vec<PackFile>,
+		folders: PackFolders,
+		instance: Instance,
+		op: &Operation,
+	) -> Result<Instance> {
+		if let Err(error) = self
+			.import_into(archive, files, folders, &instance, op)
+			.await
+		{
 			let mut failed = instance.clone();
 			failed.status = "error".into();
 			self.save_instance(&failed).await?;
@@ -107,7 +166,8 @@ impl Engine {
 	async fn import_into<R: Read + std::io::Seek + Send + 'static>(
 		&self,
 		mut archive: zip::ZipArchive<R>,
-		index: PackIndex,
+		pack_files: Vec<PackFile>,
+		folders: PackFolders,
 		instance: &Instance,
 		op: &Operation,
 	) -> Result<()> {
@@ -115,7 +175,7 @@ impl Engine {
 		let mut records = Vec::new();
 		let mut files = Vec::new();
 		let mut known = HashSet::new();
-		for file in index.files {
+		for file in pack_files {
 			if file.env.get("client").is_some_and(|v| v == "unsupported") {
 				continue;
 			}
@@ -152,11 +212,15 @@ impl Engine {
 			}
 			let name = file.name()?.into_owned();
 			safe_relative(&name)?;
-			let relative = if let Some(path) = name.strip_prefix("client-overrides/") {
-				Some(path.to_string())
-			} else {
-				name.strip_prefix("overrides/").map(str::to_string)
-			};
+			let client = folders
+				.client
+				.as_ref()
+				.is_some_and(|folder| name.starts_with(folder));
+			let relative = match &folders.client {
+				Some(folder) if client => name.strip_prefix(folder),
+				_ => name.strip_prefix(&folders.common),
+			}
+			.map(str::to_string);
 			if let Some(relative) = relative {
 				safe_relative(&relative)?;
 				total = total
@@ -176,7 +240,6 @@ impl Engine {
 						"modpack overrides collide with a downloaded file".into(),
 					));
 				}
-				let client = name.starts_with("client-overrides/");
 				if !override_names.insert(relative.to_ascii_lowercase()) {
 					let Some((_, previous_client)) = overrides.get(&relative) else {
 						return Err(Error::Invalid(
@@ -431,9 +494,21 @@ impl Engine {
 		copy.memory_mb = original.memory_mb;
 		copy.window_width = original.window_width;
 		copy.window_height = original.window_height;
+		copy.fullscreen = original.fullscreen;
 		copy.java_path = original.java_path;
+		copy.jvm_args = original.jvm_args;
+		copy.icon = original.icon;
 		self.save_instance(&copy).await?;
-		Ok(copy)
+		self.copy_worlds(Path::new(&original.directory), Path::new(&copy.directory))
+			.await?;
+		self.set_instance_details(
+			&copy.id,
+			crate::InstanceDetails {
+				favorite: false,
+				..original.details
+			},
+		)
+		.await
 	}
 	pub async fn set_instance_icon(&self, id: &str, path: &Path) -> Result<Instance> {
 		if tokio::fs::metadata(path).await?.len() > 4 * 1024 * 1024 {

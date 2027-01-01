@@ -4,7 +4,7 @@ import { shallowRef, type Directive } from 'vue'
  * `v-tooltip="'text'"` or `v-tooltip="{ text, detail, side }"`. One shared bubble is rendered by
  * `TooltipHost.vue`; its timing follows Modrinth's floating-vue theme (50 ms delay, 100 ms scale-in).
  */
-export type Tip = { text: string; detail?: string; side?: 'right' | 'bottom' }
+export type Tip = { text: string; detail?: string; side?: 'right' | 'left' | 'bottom' }
 export const tooltip = shallowRef<(Tip & { target: HTMLElement }) | null>(null)
 const values = new WeakMap<HTMLElement, Tip>()
 const normalize = (value: string | Tip): Tip =>

@@ -9,6 +9,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import AppIcon from '../AppIcon.vue'
+import MenuIcon from '../ui/MenuIcon.vue'
 import InstanceIcon from '../InstanceIcon.vue'
 import { loaderNames, statusLabel, type Instance } from '../../game-api'
 import { useInstanceActions } from '../../instance-actions'
@@ -22,8 +23,10 @@ const props = defineProps<{
 	detail: string | null
 	navigation: { id: Page; label: string }[]
 	createLabel: string
+	/** Where tooltips open, away from the window edge. */
+	side: 'left' | 'right'
 }>()
-const emit = defineEmits<{ navigate: [page: Page]; console: [] }>()
+const emit = defineEmits<{ navigate: [page: Page]; console: []; search: [] }>()
 const { quick, loading } = library
 const actions = useInstanceActions()
 const menu = useInstanceMenu()
@@ -71,7 +74,7 @@ watch(
 		<a
 			v-for="item in navigation.filter((entry) => entry.id !== 'settings')"
 			:key="item.id"
-			v-tooltip="{ text: item.label, side: 'right' }"
+			v-tooltip="{ text: item.label, side }"
 			data-rail
 			class="rail-button"
 			:href="`#/${item.id}`"
@@ -87,7 +90,7 @@ watch(
 			<TransitionGroup name="quick-instance" tag="div" class="rail-instances">
 				<div v-for="instance in quick" :key="instance.id" class="rail-slot">
 					<a
-						v-tooltip="{ text: instance.name, detail: describe(instance), side: 'right' }"
+						v-tooltip="{ text: instance.name, detail: describe(instance), side }"
 						data-rail
 						class="rail-button rail-instance"
 						:href="`#/library/${instance.id}`"
@@ -111,7 +114,7 @@ watch(
 			</template>
 		</div>
 		<button
-			v-tooltip="{ text: createLabel, side: 'right' }"
+			v-tooltip="{ text: createLabel, side }"
 			data-rail
 			class="rail-button"
 			:aria-label="createLabel"
@@ -121,7 +124,16 @@ watch(
 		</button>
 		<div class="rail-bottom">
 			<button
-				v-tooltip="{ text: 'Debug Console', side: 'right' }"
+				v-tooltip="{ text: 'Быстрый поиск', detail: 'Ctrl+K', side }"
+				data-rail
+				class="rail-button"
+				aria-label="Быстрый поиск"
+				@click="emit('search')"
+			>
+				<MenuIcon name="search" :size="19" />
+			</button>
+			<button
+				v-tooltip="{ text: 'Debug Console', side }"
 				data-rail
 				class="rail-button"
 				aria-label="Открыть Debug Console"
@@ -132,7 +144,7 @@ watch(
 			<a
 				v-for="item in navigation.filter((entry) => entry.id === 'settings')"
 				:key="item.id"
-				v-tooltip="{ text: item.label, side: 'right' }"
+				v-tooltip="{ text: item.label, side }"
 				data-rail
 				class="rail-button"
 				href="#/settings"

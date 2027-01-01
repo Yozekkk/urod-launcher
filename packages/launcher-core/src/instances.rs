@@ -159,6 +159,7 @@ impl Engine {
 			}
 			self.refresh_running_status(instance).await?;
 		}
+		self.fill_details(&mut instances).await?;
 		Ok(instances)
 	}
 	pub async fn instance(&self, id: &str) -> Result<Instance> {
@@ -174,6 +175,8 @@ impl Engine {
 			return Err(Error::Invalid("instance path index mismatch".into()));
 		}
 		self.refresh_running_status(&mut instance).await?;
+		self.fill_details(std::slice::from_mut(&mut instance))
+			.await?;
 		Ok(instance)
 	}
 	async fn refresh_running_status(&self, instance: &mut Instance) -> Result<()> {
@@ -224,6 +227,9 @@ impl Engine {
 			icon: None,
 			mod_count: 0,
 			last_played: None,
+			jvm_args: request.jvm_args.trim().into(),
+			played_ms: 0,
+			details: Default::default(),
 		};
 		self.validate_instance_java(&instance).await?;
 		tokio::fs::create_dir(&parent).await?;
@@ -293,6 +299,7 @@ impl Engine {
 		instance.window_height = request.window_height;
 		instance.fullscreen = request.fullscreen;
 		instance.java_path = request.java_path;
+		instance.jvm_args = request.jvm_args.trim().into();
 		if let Err(error) = self.validate_instance_java(&instance).await {
 			if let Some(path) = &new_directory {
 				self.restore_instance_directory(path, &old_directory)
@@ -343,6 +350,7 @@ impl Engine {
 			for query in [
 				"DELETE FROM launcher_content WHERE instance_id=?",
 				"DELETE FROM launcher_manifests WHERE instance_id=?",
+				"DELETE FROM launcher_instance_details WHERE instance_id=?",
 			] {
 				sqlx::query(query).bind(id).execute(&mut *tx).await?;
 			}
@@ -542,6 +550,7 @@ fn validate_create(r: &CreateInstance) -> Result<()> {
 		));
 	}
 	files::safe_relative(&r.game_version)?;
+	crate::jvm_args::parse(&r.jvm_args)?;
 	if r.loader != Loader::Vanilla && r.loader_version.as_deref().is_none_or(str::is_empty) {
 		return Err(Error::Invalid("choose a loader version".into()));
 	}

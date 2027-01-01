@@ -48,6 +48,30 @@ pub struct Instance {
 	pub mod_count: u32,
 	#[serde(default)]
 	pub last_played: Option<i64>,
+	#[serde(default)]
+	pub jvm_args: String,
+	/// Total time of observed game sessions of every account.
+	#[serde(default)]
+	pub played_ms: i64,
+	#[serde(flatten)]
+	pub details: InstanceDetails,
+}
+/// How the player organises the library. The game does not depend on it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct InstanceDetails {
+	#[serde(default)]
+	pub favorite: bool,
+	#[serde(default)]
+	pub group: Option<String>,
+	#[serde(default)]
+	pub notes: String,
+}
+/// Where the game goes right after the start.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LaunchTarget {
+	World(String),
+	Server(String),
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CreateInstance {
@@ -66,6 +90,8 @@ pub struct CreateInstance {
 	pub fullscreen: Option<bool>,
 	#[serde(default)]
 	pub java_path: Option<String>,
+	#[serde(default)]
+	pub jvm_args: String,
 }
 fn default_memory() -> u32 {
 	crate::resources::memory_budget().maximum_mb.min(4096)
@@ -106,6 +132,31 @@ pub struct SearchRequest {
 	pub limit: u32,
 	#[serde(default)]
 	pub channel: Option<String>,
+	/// Any of these Minecraft versions.
+	#[serde(default)]
+	pub game_versions: Vec<String>,
+	/// Any of these loaders.
+	#[serde(default)]
+	pub loaders: Vec<String>,
+	/// All of these categories.
+	#[serde(default)]
+	pub categories: Vec<String>,
+	/// None of these categories or loaders.
+	#[serde(default)]
+	pub excluded_categories: Vec<String>,
+	#[serde(default)]
+	pub excluded_projects: Vec<String>,
+	/// `client` and `server`; both together mean "needed on both sides".
+	#[serde(default)]
+	pub environments: Vec<String>,
+	#[serde(default)]
+	pub open_source: bool,
+}
+/// A Modrinth category with the group it is listed under.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CategoryTag {
+	pub name: String,
+	pub header: String,
 }
 fn default_sort() -> String {
 	"relevance".into()

@@ -2,6 +2,7 @@
 
 ## Пользователям
 
+- [Что нового в 3.0.1](RELEASE_NOTES_3.0.1.md)
 - [Что нового в 3.0.0](RELEASE_NOTES_3.0.0.md)
 - [Что нового в Windows 2.0.1 Pre-Release](RELEASE_NOTES_2.0.1.md)
 - [Сборка и установка Windows](WINDOWS-BUILD.md)

@@ -40,18 +40,18 @@ export function placeTooltip(
 	anchor: Rect,
 	tip: Size,
 	view: Size,
-	side: 'right' | 'bottom',
+	side: 'right' | 'left' | 'bottom',
 	gap = 10,
 ) {
-	if (side === 'right')
+	if (side !== 'bottom')
 		return {
-			left: anchor.left + anchor.width + gap,
+			left: side === 'right' ? anchor.left + anchor.width + gap : anchor.left - gap - tip.width,
 			top: clamp(
 				anchor.top + (anchor.height - tip.height) / 2,
 				MARGIN,
 				view.height - tip.height - MARGIN,
 			),
-			origin: 'left center',
+			origin: side === 'right' ? 'left center' : 'right center',
 		}
 	const below = anchor.top + anchor.height + gap
 	const flip = below + tip.height + MARGIN > view.height

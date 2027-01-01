@@ -93,6 +93,7 @@ async fn prepared(corrupt: bool) -> (tempfile::TempDir, std::sync::Arc<Engine>, 
 			window_height: Some(480),
 			fullscreen: None,
 			java_path: Some(java.to_string_lossy().into_owned()),
+			jvm_args: String::new(),
 		})
 		.await
 		.unwrap();
@@ -230,4 +231,33 @@ fn every_optional_feature_and_platform_rule_is_respected() {
 	)
 	.unwrap();
 	assert!(rules_allow(&rules, "amd64"));
+}
+
+#[test]
+fn quick_launch_uses_the_arguments_of_the_game_version() {
+	use crate::LaunchTarget;
+	let modern: Vec<Argument> = serde_json::from_value(json!([
+		{"rules":[{"action":"allow","features":{"is_quick_play_singleplayer":true}}],"value":["--quickPlaySingleplayer","${quickPlaySingleplayer}"]}
+	]))
+	.unwrap();
+	let run = |target: LaunchTarget, arguments: Option<&Vec<Argument>>| {
+		let mut game = Vec::new();
+		apply_launch_target(&mut game, &target, arguments).map(|()| game)
+	};
+	let world = || LaunchTarget::World("Мой мир".into());
+	let server = || LaunchTarget::Server("example.org:7".into());
+	assert_eq!(
+		run(world(), Some(&modern)).unwrap(),
+		["--quickPlaySingleplayer", "Мой мир"]
+	);
+	assert_eq!(
+		run(server(), Some(&modern)).unwrap(),
+		["--quickPlayMultiplayer", "example.org:7"]
+	);
+	assert!(run(world(), None).is_err());
+	assert_eq!(
+		run(server(), None).unwrap(),
+		["--server", "example.org", "--port", "7"]
+	);
+	assert!(run(LaunchTarget::Server("--demo".into()), None).is_err());
 }

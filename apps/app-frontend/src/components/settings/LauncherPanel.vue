@@ -16,6 +16,11 @@ const languages = [
 	{ value: 'ru', label: 'Русский' },
 	{ value: 'en', label: 'English' },
 ] as const
+const launchBehaviors = [
+	{ value: 'keep', label: 'Оставить открытым' },
+	{ value: 'minimize', label: 'Свернуть' },
+	{ value: 'hide', label: 'Скрыть до выхода из игры' },
+] as const
 </script>
 
 <template>
@@ -40,6 +45,16 @@ const languages = [
 				:model-value="autostart"
 				:disabled="!autostartAvailable"
 				@update:model-value="emit('toggleAutostart')"
+			/>
+		</SettingRow>
+		<SettingRow
+			title="Лаунчер после запуска игры"
+			detail="Скрытое окно вернётся само, когда игра закроется."
+		>
+			<SelectMenu
+				v-model="settings.launch_behavior"
+				label="Лаунчер после запуска игры"
+				:options="launchBehaviors"
 			/>
 		</SettingRow>
 		<SettingRow title="О приложении" :detail="`UrodLauncher ${version}, лицензии и авторы.`">

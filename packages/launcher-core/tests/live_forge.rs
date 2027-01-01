@@ -24,6 +24,7 @@ async fn install_forge_1_21_1() {
 			window_height: None,
 			fullscreen: None,
 			java_path: None,
+			jvm_args: String::new(),
 		})
 		.await
 		.expect("create instance");
